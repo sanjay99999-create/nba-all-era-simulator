@@ -1,0 +1,2681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NBA All-Era Time Machine Simulator</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #131823;
+    --panel-2: #192030;
+    --border: #273147;
+    --text: #e8edf7;
+    --muted: #93a1be;
+    --accent: #f97316;
+    --teamA: #38bdf8;
+    --teamB: #fb7185;
+    --ok: #34d399;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(135deg, rgba(15,20,32,0.96) 0%, rgba(22,29,46,0.96) 100%);
+    backdrop-filter: blur(8px);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  header h1 { margin: 0; font-size: 1.25rem; letter-spacing: -0.02em; }
+  header h1 span { color: var(--accent); }
+  .db-badge {
+    font-size: 0.8rem;
+    padding: 6px 12px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .db-badge strong { color: var(--ok); }
+  main { max-width: 1480px; margin: 0 auto; padding: 16px 18px 64px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 15px;
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    margin: 0 0 11px;
+    font-size: 0.92rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 1020px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+  label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+  input, select, button {
+    font: inherit;
+    font-size: 0.84rem;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+  }
+  input:focus, select:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+  button { cursor: pointer; transition: 0.14s ease; }
+  button:hover { border-color: var(--accent); background: #222b40; }
+  button.primary {
+    background: var(--accent);
+    color: #0b0e14;
+    font-weight: 700;
+    border-color: var(--accent);
+    padding: 9px 18px;
+  }
+  button.primary:hover { background: #fb923c; }
+  button.danger { background: #3f1d28; border-color: #9f1239; color: #fda4af; }
+  button.small { padding: 4px 8px; font-size: 0.76rem; }
+  button.tab-btn {
+    padding: 5px 10px;
+    font-size: 0.76rem;
+    border-radius: 7px;
+    background: #0f1522;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  button.tab-btn.active {
+    background: var(--accent);
+    color: #0b0e14;
+    border-color: var(--accent);
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .era-info {
+    margin-top: 10px;
+    padding: 11px 13px;
+    background: #101622;
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    font-size: 0.86rem;
+  }
+  .era-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .pill {
+    font-size: 0.73rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: #cbd5e1;
+  }
+
+  .team-header-a { border-left: 4px solid var(--teamA); padding-left: 9px; color: var(--teamA); }
+  .team-header-b { border-left: 4px solid var(--teamB); padding-left: 9px; color: var(--teamB); }
+
+  .table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #0f1420;
+  }
+  .roster-table, .stat-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+  }
+  .roster-table th, .roster-table td, .stat-table th, .stat-table td {
+    padding: 6px 7px;
+    border-bottom: 1px solid #1e273a;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .roster-table th, .stat-table th {
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    background: #121927;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .stat-table th.sortable { cursor: pointer; user-select: none; }
+  .stat-table th.sortable:hover { color: var(--accent); }
+  .stat-table td.num, .stat-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .stat-table th.sticky-col, .stat-table td.sticky-col {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: #111826;
+    border-right: 1px solid var(--border);
+  }
+  .stat-table tbody tr:hover td { background: #192234; }
+  .stat-table tbody tr:hover td.sticky-col { background: #1d273b; }
+
+  .partial-tag {
+    font-size: 0.65rem;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: #422006;
+    color: var(--warn);
+    border: 1px solid #92400e;
+    margin-left: 3px;
+  }
+  .one-game-tag {
+    font-size: 0.65rem;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: #3b0764;
+    color: #e9d5ff;
+    border: 1px solid #7e22ce;
+    margin-left: 3px;
+  }
+  .sim-note-banner {
+    font-size: 0.78rem;
+    color: #cbd5e1;
+    background: #101726;
+    border: 1px solid #2b3a55;
+    border-left: 3px solid var(--warn);
+    border-radius: 8px;
+    padding: 8px 11px;
+    margin-bottom: 10px;
+  }
+
+  .search-wrap { position: relative; flex: 1; min-width: 220px; }
+  .search-wrap input { width: 100%; }
+  .search-results {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: 290px;
+    overflow-y: auto;
+    background: #0f1522;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    z-index: 50;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.65);
+    display: none;
+  }
+  .search-item {
+    padding: 7px 10px;
+    cursor: pointer;
+    border-bottom: 1px solid #1e273a;
+    font-size: 0.81rem;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .search-item:hover { background: #1e293b; }
+  .search-item .meta { color: var(--muted); font-size: 0.74rem; white-space: nowrap; }
+
+  .metrics-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+    gap: 7px;
+    margin-top: 9px;
+  }
+  .metric {
+    background: #0f1522;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 6px;
+    text-align: center;
+  }
+  .metric .k { font-size: 0.67rem; color: var(--muted); text-transform: uppercase; }
+  .metric .v { font-size: 0.98rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+  .progress-wrap {
+    margin-top: 10px;
+    background: #0d111a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    height: 16px;
+    overflow: hidden;
+    display: none;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--teamA), var(--accent));
+    transition: width 0.08s linear;
+  }
+
+  .win-banner {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 12px;
+    align-items: center;
+    background: var(--panel-2);
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    text-align: center;
+  }
+  .win-big { font-size: 1.9rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .bar-split {
+    display: flex;
+    height: 14px;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 9px;
+    background: #0c1018;
+    border: 1px solid var(--border);
+  }
+  .bar-a { background: var(--teamA); transition: width 0.2s; }
+  .bar-b { background: var(--teamB); transition: width 0.2s; }
+
+  .hist-chart {
+    display: flex;
+    align-items: flex-end;
+    height: 112px;
+    gap: 2px;
+    padding: 8px 4px 2px;
+    background: #0d111a;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    margin-top: 6px;
+  }
+  .hist-col { flex: 1; background: var(--teamB); border-radius: 2px 2px 0 0; min-height: 2px; }
+  .hist-col.a { background: var(--teamA); }
+
+  .svg-wrap {
+    position: relative;
+    width: 100%;
+    background: #0d111a;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .svg-tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: rgba(11,14,20,0.96);
+    border: 1px solid var(--accent);
+    border-radius: 7px;
+    padding: 7px 10px;
+    font-size: 0.74rem;
+    color: var(--text);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+    display: none;
+    z-index: 20;
+    max-width: 240px;
+  }
+
+  .series-track {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .game-card {
+    background: #0f1522;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px;
+    cursor: pointer;
+    transition: 0.14s ease;
+  }
+  .game-card:hover { border-color: var(--accent); background: #182135; transform: translateY(-1px); }
+  .game-card.win-a { border-top: 3px solid var(--teamA); }
+  .game-card.win-b { border-top: 3px solid var(--teamB); }
+
+  .log-box {
+    max-height: 250px;
+    overflow-y: auto;
+    background: #0d111a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.76rem;
+  }
+  .log-row {
+    padding: 4px 6px;
+    border-bottom: 1px solid #161e2e;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  .log-row:hover { background: #1b2438; color: var(--accent); }
+
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    padding: 13px;
+    text-align: center;
+    background: #0f1420;
+    cursor: pointer;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .drop-zone.drag { border-color: var(--accent); color: var(--text); background: #1c2436; }
+  details summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.85rem; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chip {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: #0f1522;
+    border: 1px solid var(--border);
+    font-size: 0.74rem;
+    color: #cbd5e1;
+  }
+  .muted { color: var(--muted); }
+  .pos-a { color: var(--teamA); font-weight: 700; }
+  .pos-b { color: var(--teamB); font-weight: 700; }
+  .ok { color: var(--ok); }
+  .warn { color: var(--warn); }
+  .bad { color: #fb7185; }
+  .inline-msg { font-size: 0.78rem; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>NBA <span>All-Era</span> Time Machine Simulator</h1>
+    <div style="font-size:0.76rem;color:var(--muted);">YYYY-YYYY season labels • Unlimited Monte Carlo • Stint/Possession Engine • Match &amp; Series Maps • Sim-LEBRON, Sim-Gravity &amp; On/Off</div>
+  </div>
+  <div class="db-badge" id="dbBadge">Loaded: <strong id="dbCount">0</strong> player-seasons (<span id="dbUnique">0</span> players)</div>
+</header>
+
+<main>
+  <!-- 1. DATABASE & IMPORTER -->
+  <section class="card">
+    <h2>
+      <span>1. Player-Season Database (Legends, Role Players, Busts &amp; 1-Game Players)</span>
+      <span style="font-size:0.73rem;text-transform:none;font-weight:400;">IndexedDB: <code>nba_all_era_sim_v1</code> / <code>seasons</code></span>
+    </h2>
+    <div class="grid-2">
+      <div>
+        <div class="drop-zone" id="dropZone">
+          <strong>Bundled player database loads automatically on the website.</strong><br/>
+          <span style="font-size:0.74rem;">No CSV upload is needed. You can still import another CSV/JSON manually to add or replace player-seasons.</span>
+          <input type="file" id="csvInput" accept=".csv,.json" style="display:none" />
+        </div>
+        <div class="row" style="margin-top:8px;justify-content:space-between;align-items:center;">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+            <input type="checkbox" id="keepSplits" checked style="width:auto;" />
+            Keep individual mid-season team stints (uncheck to keep combined TOT/2TM row only)
+          </label>
+          <div style="display:flex;gap:6px;">
+            <button class="small" id="btnExportDb">Export DB JSON</button>
+            <button class="small danger" id="btnResetDb">Reset to Built-In Seed</button>
+          </div>
+        </div>
+        <div id="importStatus" class="inline-msg ok"></div>
+      </div>
+
+      <details>
+        <summary>+ Manually Add Any Player-Season (1-Game Players, Busts, Rookies, Custom)</summary>
+        <div class="row" style="margin-top:8px;">
+          <div style="flex:2;min-width:130px;"><label>Player Name</label><input id="mName" placeholder="e.g. Kwame Brown" style="width:100%" /></div>
+          <div style="width:105px;"><label>Season (YYYY-YYYY)</label><input id="mSeason" placeholder="2001-2002" style="width:100%" /></div>
+          <div style="width:62px;"><label>Team</label><input id="mTeam" placeholder="WAS" style="width:100%" /></div>
+          <div style="width:64px;"><label>Pos</label><select id="mPos" style="width:100%"><option>PG</option><option>SG</option><option>SF</option><option>PF</option><option>C</option></select></div>
+        </div>
+        <div class="row" style="margin-top:6px;">
+          <div style="width:52px;"><label>G</label><input id="mG" type="number" value="1" style="width:100%" /></div>
+          <div style="width:56px;"><label>MP</label><input id="mMP" type="number" step="0.1" value="12" style="width:100%" /></div>
+          <div style="width:56px;"><label>PTS</label><input id="mPTS" type="number" step="0.1" value="4.5" style="width:100%" /></div>
+          <div style="width:56px;"><label>TRB</label><input id="mTRB" type="number" step="0.1" value="3.5" style="width:100%" /></div>
+          <div style="width:56px;"><label>AST</label><input id="mAST" type="number" step="0.1" value="0.8" style="width:100%" /></div>
+          <div style="width:54px;"><label>STL</label><input id="mSTL" type="number" step="0.1" value="0.3" style="width:100%" /></div>
+          <div style="width:54px;"><label>BLK</label><input id="mBLK" type="number" step="0.1" value="0.5" style="width:100%" /></div>
+          <div style="width:54px;"><label>TOV</label><input id="mTOV" type="number" step="0.1" value="0.8" style="width:100%" /></div>
+        </div>
+        <div class="row" style="margin-top:6px;">
+          <div style="width:64px;"><label>FG%</label><input id="mFGp" type="number" step="0.1" value="38.7" style="width:100%" /></div>
+          <div style="width:60px;"><label>3PM</label><input id="m3PM" type="number" step="0.1" value="0" style="width:100%" /></div>
+          <div style="width:60px;"><label>3PA</label><input id="m3PA" type="number" step="0.1" value="0" style="width:100%" /></div>
+          <div style="width:62px;"><label>3P%</label><input id="m3Pp" type="number" step="0.1" value="0" style="width:100%" /></div>
+          <div style="width:62px;"><label>FT%</label><input id="mFTp" type="number" step="0.1" value="70.7" style="width:100%" /></div>
+          <button class="small primary" id="btnAddManual" style="padding:7px 14px;">Save Season</button>
+        </div>
+        <div id="manualStatus" class="inline-msg ok"></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- 2. ERA & RULES ENGINE -->
+  <section class="card">
+    <h2>2. Choose the Era &amp; Ruleset</h2>
+    <div class="row">
+      <div style="flex:1;min-width:280px;">
+        <label for="eraSelect">Basketball Era (Applies Historical Rules, Pace, 3PT Line &amp; Efficiency Physics)</label>
+        <select id="eraSelect" style="width:100%;font-weight:600;"></select>
+      </div>
+      <div>
+        <label for="simEraNormalize">Stat Adjustment Mode</label>
+        <select id="simEraNormalize">
+          <option value="rules">True Era Physics (3PT line, hand-check, pace &amp; spacing applied)</option>
+          <option value="raw">Raw Era-Neutral (Keep player stats as-is, only match era pace)</option>
+        </select>
+      </div>
+    </div>
+    <div class="era-info" id="eraInfoBox"></div>
+  </section>
+
+  <!-- 3. TEAM BUILDERS -->
+  <section class="card">
+    <h2><span>3. Build Team A vs Team B (Any Player-Season, Any Era, Duplicates Allowed)</span></h2>
+    <div class="presets">
+      <button class="small" data-preset="curryVsBron">Preset: Steph 2015-2016 + Legends vs LeBron 2015-2016 + Legends</button>
+      <button class="small" data-preset="mjVsBron">Preset: 1990-1991 MJ Era vs 2017-2018 LeBron Era</button>
+      <button class="small" data-preset="bigsVsSmall">Preset: 1961-1962 Wilt + Shaq + Duncan vs Modern Small Ball</button>
+      <button class="small" data-preset="legendsVsBusts">Preset: 2026-2027 Stars vs Busts &amp; 1-Game Crew</button>
+      <button class="small" data-preset="stephAll">Preset: 5× Steph Curry Versions vs 5× LeBron Versions</button>
+    </div>
+
+    <div class="grid-2">
+      <!-- Team A -->
+      <div style="background:var(--panel-2);padding:12px;border-radius:10px;border:1px solid #1e3a5f;">
+        <div class="row" style="justify-content:space-between;align-items:center;">
+          <h3 class="team-header-a" style="margin:0;font-size:1rem;">Team A</h3>
+          <div style="display:flex;gap:6px;">
+            <input id="nameA" value="Team A" style="width:155px;padding:4px 8px;font-size:0.8rem;" />
+            <button class="small" onclick="randomFill('A')">Random 5</button>
+            <button class="small danger" onclick="clearTeam('A')">Clear</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <div class="search-wrap">
+            <input id="searchA" placeholder="Search player or season (e.g. Curry 2009-2010, Darko, JamesOn)..." autocomplete="off" />
+            <div class="search-results" id="resultsA"></div>
+          </div>
+        </div>
+        <div class="table-scroll" style="margin-top:8px;">
+          <table class="roster-table" id="tableA">
+            <thead><tr><th>Player · Season</th><th>Pos</th><th>G</th><th>PTS</th><th>REB</th><th>AST</th><th>FG%</th><th>3P%</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="metrics-strip" id="metricsA"></div>
+      </div>
+
+      <!-- Team B -->
+      <div style="background:var(--panel-2);padding:12px;border-radius:10px;border:1px solid #5f1e2e;">
+        <div class="row" style="justify-content:space-between;align-items:center;">
+          <h3 class="team-header-b" style="margin:0;font-size:1rem;">Team B</h3>
+          <div style="display:flex;gap:6px;">
+            <input id="nameB" value="Team B" style="width:155px;padding:4px 8px;font-size:0.8rem;" />
+            <button class="small" onclick="randomFill('B')">Random 5</button>
+            <button class="small danger" onclick="clearTeam('B')">Clear</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <div class="search-wrap">
+            <input id="searchB" placeholder="Search player or season (e.g. LeBron 2026-2027, Jordan, Wilt)..." autocomplete="off" />
+            <div class="search-results" id="resultsB"></div>
+          </div>
+        </div>
+        <div class="table-scroll" style="margin-top:8px;">
+          <table class="roster-table" id="tableB">
+            <thead><tr><th>Player · Season</th><th>Pos</th><th>G</th><th>PTS</th><th>REB</th><th>AST</th><th>FG%</th><th>3P%</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="metrics-strip" id="metricsB"></div>
+      </div>
+    </div>
+
+    <details style="margin-top:11px;">
+      <summary>Inspect Translated Stats in Selected Era (Raw vs Era-Adjusted Per-36 Side-by-Side)</summary>
+      <div class="grid-2" style="margin-top:8px;" id="eraCompareTables"></div>
+    </details>
+  </section>
+
+  <!-- 4. SIMULATION CONTROLS -->
+  <section class="card">
+    <h2>4. Simulation Format, Rotation &amp; Match Count (No Upper Limit)</h2>
+    <div class="row">
+      <div>
+        <label for="simMode">Format</label>
+        <select id="simMode">
+          <option value="league">Normal League / Single Matches</option>
+          <option value="bo7">Playoffs — Best of 7 Series (First to 4)</option>
+          <option value="bo5">Playoffs — Best of 5 Series (First to 3)</option>
+          <option value="bo3">Playoffs — Best of 3 Series (First to 2)</option>
+        </select>
+      </div>
+      <div>
+        <label for="simCount" id="simCountLabel">Number of Matches (Unlimited)</label>
+        <input id="simCount" type="number" min="1" value="100" style="width:130px;" />
+      </div>
+      <div>
+        <label for="rotMode">Minutes / Rotation Mode</label>
+        <select id="rotMode">
+          <option value="stagger">Realistic Staggered Rotation (Enables Sim On/Off)</option>
+          <option value="ironman">Ironman 48 Min (All 5 Together — On/Off N/A)</option>
+        </select>
+      </div>
+      <div>
+        <label for="hcaSelect">Home-Court Advantage</label>
+        <select id="hcaSelect">
+          <option value="neutral">Neutral Court (0 pts)</option>
+          <option value="A">Team A Home (+2.8 pts / 2-2-1-1-1)</option>
+          <option value="B">Team B Home (+2.8 pts / 2-2-1-1-1)</option>
+        </select>
+      </div>
+      <div>
+        <label for="chemToggle">Lineup Physics</label>
+        <select id="chemToggle">
+          <option value="on">Realistic (Spacing, Usage Overlap &amp; Rim D)</option>
+          <option value="off">Off (Pure Additive Talent)</option>
+        </select>
+      </div>
+      <div>
+        <label for="minRule">Low-Sample (1-Game)</label>
+        <select id="minRule">
+          <option value="scale">Scale Per-Min (Cap 1-game noise)</option>
+          <option value="literal">Literal Minutes (3.9s = tiny role)</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;margin-left:auto;">
+        <button class="primary" id="btnRun">Run Simulation</button>
+        <button class="danger" id="btnCancel" disabled>Stop</button>
+      </div>
+    </div>
+    <div id="simError" class="inline-msg bad"></div>
+    <div class="progress-wrap" id="progWrap"><div class="progress-bar" id="progBar"></div></div>
+    <div id="progText" style="font-size:0.76rem;color:var(--muted);margin-top:4px;"></div>
+  </section>
+
+  <!-- 5. RESULTS DASHBOARD -->
+  <section class="card" id="resultsCard" style="display:none;">
+    <h2>
+      <span>5. Simulation Results &amp; Winners Leaderboard</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="small" id="btnExportResults">Export Summary CSV</button>
+        <button class="small" id="btnExportPlayers">Export Player Advanced Stats CSV</button>
+      </div>
+    </h2>
+
+    <div class="win-banner">
+      <div>
+        <div id="resNameA" style="color:var(--teamA);font-weight:700;"></div>
+        <div class="win-big" id="resPctA" style="color:var(--teamA);"></div>
+        <div id="resSubA" style="font-size:0.8rem;color:var(--muted);"></div>
+      </div>
+      <div>
+        <div style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;">Avg Score</div>
+        <div style="font-size:1.35rem;font-weight:800;font-variant-numeric:tabular-nums;" id="resScore"></div>
+        <div style="font-size:0.74rem;color:var(--muted);" id="resMeta"></div>
+      </div>
+      <div>
+        <div id="resNameB" style="color:var(--teamB);font-weight:700;"></div>
+        <div class="win-big" id="resPctB" style="color:var(--teamB);"></div>
+        <div id="resSubB" style="font-size:0.8rem;color:var(--muted);"></div>
+      </div>
+    </div>
+    <div class="bar-split"><div class="bar-a" id="barA"></div><div class="bar-b" id="barB"></div></div>
+    <div class="row" style="margin-top:9px;gap:6px;" id="resChips"></div>
+
+    <!-- Leaderboard + Histogram -->
+    <div class="grid-2" style="margin-top:14px;">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+          <strong style="font-size:0.82rem;color:var(--text);">Who Won It the Most Leaderboard</strong>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;" id="lbTabs">
+            <button class="tab-btn active" data-lb="mvp">Most MVPs</button>
+            <button class="tab-btn" data-lb="scorer">Leading Scorer</button>
+            <button class="tab-btn" data-lb="bestGmsc">Best GmSc</button>
+            <button class="tab-btn" data-lb="clutch">Clutch Wins</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="stat-table" id="lbTable"><thead></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:0.82rem;font-weight:700;margin-bottom:4px;">Score Margin Histogram <span class="muted" style="font-weight:400;">(Blue = Team A • Red = Team B)</span></div>
+        <div class="hist-chart" id="histChart"></div>
+        <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:var(--muted);margin-top:2px;">
+          <span>Team B +30+</span><span>Close / OT</span><span>Team A +30+</span>
+        </div>
+        <div id="seriesOddsWrap" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+    <!-- Sampled Matches / Series Log -->
+    <div style="margin-top:14px;">
+      <div style="font-size:0.8rem;color:var(--muted);font-weight:600;margin-bottom:4px;">Sampled Matches / Series Log <span style="font-weight:400;">(Click any row to open its full Match Map or Series Map)</span></div>
+      <div class="log-box" id="logBox"></div>
+    </div>
+  </section>
+
+  <!-- 6. MULTI-SERIES TRAJECTORY MAP -->
+  <section class="card" id="stateGraphCard" style="display:none;">
+    <h2><span>6. Playoff Series Trajectory / State-Transition Map</span><span style="font-size:0.73rem;text-transform:none;font-weight:400;">Exact count &amp; % of all simulated series reaching each (wA-wB) state</span></h2>
+    <div class="svg-wrap" id="stateGraphWrap">
+      <svg id="stateGraphSvg" width="100%" viewBox="0 0 920 340" style="display:block;max-height:360px;"></svg>
+      <div class="svg-tooltip" id="stateGraphTip"></div>
+    </div>
+    <div class="grid-2" style="margin-top:10px;" id="comebackWrap"></div>
+  </section>
+
+  <!-- 7. PER-PLAYER ANALYTICS: AVG / SERIES / PER-36 / PER-100 / BEST -->
+  <section class="card" id="playerStatsCard" style="display:none;">
+    <h2>
+      <span>7. Player Analytics (Averages &amp; Personal Best Series/Game)</span>
+      <div class="row" style="gap:6px;align-items:center;">
+        <span style="font-size:0.72rem;text-transform:none;" class="muted">Best Criterion:</span>
+        <select id="bestCritSelect" style="padding:4px 8px;font-size:0.76rem;">
+          <option value="gmsc">Highest Avg GmSc</option>
+          <option value="pts">Highest PTS</option>
+          <option value="lebron">Highest Sim-LEBRON</option>
+          <option value="ts">Highest TS% (min 8 FGA)</option>
+          <option value="winGmsc">Wins Only (Best GmSc in Win)</option>
+        </select>
+      </div>
+    </h2>
+    <div class="sim-note-banner">
+      <strong>Data Transparency:</strong> <code>Sim-LEBRON</code>, <code>Sim-Gravity</code>, <code>Sim On/Off</code>, <code>Sim-BPM</code>, <code>Sim-VORP</code>, and <code>Sim-WS</code> are model-derived from the stint/possession simulator and your imported <code>Player Per Game.csv</code> box stats — official BBall Index LEBRON and NBA tracking Gravity are not in <code>Player Per Game.csv</code>, so simulated metrics are explicitly prefixed <code>Sim-</code>.
+    </div>
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <div style="display:flex;gap:4px;flex-wrap:wrap;" id="pViewTabs">
+        <button class="tab-btn active" data-pview="avgGame">Avg Per Game</button>
+        <button class="tab-btn" data-pview="avgSeries">Avg Per Series</button>
+        <button class="tab-btn" data-pview="per36">Per-36 Min</button>
+        <button class="tab-btn" data-pview="per100">Per-100 Poss</button>
+        <button class="tab-btn" data-pview="best">Best Single Series/Game</button>
+      </div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;" id="pCatTabs">
+        <button class="tab-btn active" data-pcat="basic">Basic</button>
+        <button class="tab-btn" data-pcat="shooting">Shooting &amp; Rate</button>
+        <button class="tab-btn" data-pcat="impact">Impact &amp; Advanced</button>
+        <button class="tab-btn" data-pcat="onoff">On/Off</button>
+        <button class="tab-btn" data-pcat="gravity">Gravity &amp; LEBRON</button>
+        <button class="tab-btn" data-pcat="all">All Columns</button>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table class="stat-table" id="aggPlayerTable"><thead></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <!-- 8. INTERACTIVE SERIES MAP -->
+  <section class="card" id="seriesMapCard" style="display:none;">
+    <h2>
+      <span id="seriesMapTitle">8. Series Map (Game-by-Game)</span>
+      <span id="seriesMvpBadge" class="chip" style="color:var(--warn);border-color:#92400e;"></span>
+    </h2>
+    <div class="series-track" id="seriesTrack"></div>
+  </section>
+
+  <!-- 9. INTERACTIVE SINGLE-MATCH MAP & FULL BOX SCORE -->
+  <section class="card" id="matchMapCard" style="display:none;">
+    <h2>
+      <span id="matchMapTitle">9. Single-Match Map &amp; Box Score</span>
+      <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;text-transform:none;font-weight:500;">
+        <input type="checkbox" id="toggleWinProb" checked style="width:auto;" />
+        Overlay Win Probability Curve (0%–100%)
+      </label>
+    </h2>
+    <div class="row" style="gap:6px;margin-bottom:8px;" id="matchCallouts"></div>
+    <div class="svg-wrap" id="matchSvgWrap">
+      <svg id="matchSvg" width="100%" viewBox="0 0 960 280" style="display:block;max-height:300px;"></svg>
+      <div class="svg-tooltip" id="matchTip"></div>
+    </div>
+
+    <div class="row" style="justify-content:space-between;align-items:center;margin:12px 0 6px;">
+      <strong style="font-size:0.84rem;">Full Game Box Score</strong>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;" id="boxCatTabs">
+        <button class="tab-btn active" data-bcat="basic">Basic</button>
+        <button class="tab-btn" data-bcat="shooting">Shooting &amp; Rate</button>
+        <button class="tab-btn" data-bcat="impact">Impact &amp; Advanced</button>
+        <button class="tab-btn" data-bcat="onoff">On/Off</button>
+        <button class="tab-btn" data-bcat="gravity">Gravity &amp; LEBRON</button>
+        <button class="tab-btn" data-bcat="all">All Columns</button>
+      </div>
+    </div>
+    <div class="table-scroll" style="margin-bottom:10px;">
+      <table class="stat-table" id="boxTableA"><thead></thead><tbody></tbody></table>
+    </div>
+    <div class="table-scroll">
+      <table class="stat-table" id="boxTableB"><thead></thead><tbody></tbody></table>
+    </div>
+
+    <div style="margin-top:12px;">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:5px;">
+        <strong style="font-size:0.82rem;">Stint / Play-by-Play Log</strong>
+        <select id="pbpQtrFilter" style="padding:3px 8px;font-size:0.75rem;">
+          <option value="ALL">All Periods</option>
+          <option value="1">Q1</option><option value="2">Q2</option>
+          <option value="3">Q3</option><option value="4">Q4</option>
+          <option value="5">OT</option>
+        </select>
+      </div>
+      <div class="log-box" id="matchPbpBox"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ============================================================================
+   1. ERA DEFINITIONS & RULES ENGINE
+   ============================================================================ */
+const ERAS = [
+  { id:'1946-1954', label:'1946-1954 · Pre-Shot Clock (No 3PT Line, Unlimited Stalling)', pace:82.0, has3pt:false, threeDist:0, handCheck:0.90, zoneLegal:false, tsAvg:0.435, ppgTeam:79.0, tovMult:1.25, orbMult:1.30,
+    summary:'Before the 24-second shot clock arrived in 1954-1955, teams could hold the ball indefinitely. Scoring sat near 79 PPG per team, TS% sat around 43–44%, and there was NO 3-point line.',
+    pills:['No 24s Shot Clock','No 3PT Line','~79 PPG / Team','Low TS% (~43–44%)','Narrow Lane'] },
+  { id:'1954-1979', label:'1954-1979 · Shot Clock & High-Pace Era (No 3PT Line)', pace:112.0, has3pt:false, threeDist:0, handCheck:0.70, zoneLegal:false, tsAvg:0.495, ppgTeam:114.0, tovMult:1.15, orbMult:1.22,
+    summary:'The 24-second shot clock sparked the fastest pace in NBA history (~106–117 possessions). The lane widened to 16 ft in 1964-1965, illegal defense forced strict man-to-man, and modern 3-pointers count as 2-point shots.',
+    pills:['24s Clock (1954-1955)','No 3PT Line (3s = 2s)','Ultra-High Pace','16ft Lane','Strict Man-to-Man'] },
+  { id:'1979-1994', label:'1979-1994 · 3-Point Adoption & Physical Iso Era', pace:99.5, has3pt:true, threeDist:23.75, handCheck:0.92, zoneLegal:false, tsAvg:0.536, ppgTeam:107.0, tovMult:1.06, orbMult:1.14,
+    summary:'The 3-point line arrived in 1979-1980 (23\'9" arc, 22\' corners), though early volume stayed low. Illegal defense barred zone defenses and rewarded 1-on-1 post and wing isolation against heavy hand-checking.',
+    pills:['3PT Line Added','Heavy Hand-Checking','No Zone Defense','Pace ~95–103','Low 3PA Volume'] },
+  { id:'1994-1997', label:'1994-1997 · Shortened 22-Foot 3-Point Line Era', pace:90.8, has3pt:true, threeDist:22.0, handCheck:0.85, zoneLegal:false, tsAvg:0.535, ppgTeam:99.5, tovMult:1.04, orbMult:1.10,
+    summary:'For three seasons (1994-1995 to 1996-1997), the NBA shortened the 3-point arc to a uniform 22 feet. 3PA jumped and shooter efficiency spiked (+3.8% eff. boost) before the arc returned to 23\'9" in 1997-1998.',
+    pills:['Uniform 22\' 3PT Arc','+3.8% 3P Eff. Boost','Slow Pace (~90–93)','Illegal Defense On','Post Physicality'] },
+  { id:'1997-2004', label:'1997-2004 · Dead-Ball, Hand-Check & New Zone Era', pace:90.4, has3pt:true, threeDist:23.75, handCheck:1.0, zoneLegal:true, tsAvg:0.517, ppgTeam:95.0, tovMult:1.05, orbMult:1.08,
+    summary:'With the arc restored to 23\'9", pace bottomed out around 89–91. In 2001-2002 zone defense was legalized and defensive 3-seconds arrived while perimeter hand-checking stayed legal until 2004-2005.',
+    pills:['Zone Legalized (2001-2002)','Def. 3-Seconds','Slowest Pace (~89–91)','Peak Hand-Checking','Lowest TS% (~51.7%)'] },
+  { id:'2004-2014', label:'2004-2014 · Post-Handcheck & Pick-and-Roll Era', pace:92.4, has3pt:true, threeDist:23.75, handCheck:0.45, zoneLegal:true, tsAvg:0.537, ppgTeam:98.5, tovMult:1.00, orbMult:1.00,
+    summary:'Curbing perimeter hand-checking opened lanes for slashing guards and spread pick-and-rolls. Corner-3 spacing steadily rose ahead of the modern analytics boom.',
+    pills:['Hand-Check Curbed','Spread Pick-and-Roll','Pace ~91–94','TS% ~53.5–54%','Zone + Help Rotations'] },
+  { id:'2014-2020', label:'2014-2020 · 3-Point Revolution / Pace-and-Space Era', pace:97.6, has3pt:true, threeDist:23.75, handCheck:0.18, zoneLegal:true, tsAvg:0.556, ppgTeam:108.0, tovMult:0.94, orbMult:0.88,
+    summary:'Analytics replaced long 2s with rim attacks and high-volume 3-pointers. Team 3PA surged past 34/game, pace climbed over 100, and switchable wings became essential.',
+    pills:['3PA Boom (~27–34/gm)','Pace Hit 100.3','Freedom of Movement','Switch-Heavy D','ORtg ~110'] },
+  { id:'2020-2027', label:'2020-2027 · Modern High-Efficiency Space Era (Current)', pace:98.8, has3pt:true, threeDist:23.75, handCheck:0.12, zoneLegal:true, tsAvg:0.576, ppgTeam:113.5, tovMult:0.90, orbMult:0.93,
+    summary:'Modern offenses weaponize 5-out spacing, pull-up shooting, and record-low turnovers. Team 3PA hovers around 34–37.6/game, TS% reaches 57.4–58.1%, and team scoring averages ~113.5 PPG.',
+    pills:['High 3PA (~37.6)','TS% ~57.4–58.1%','ORtg ~114.5–115.7','Pace ~98–99.4','Record Low TOV%'] }
+];
+
+/* ============================================================================
+   2. VERIFIED BUILT-IN SEED_ROWS (EXACT, NEVER INVENTING MISSING STATS)
+   ============================================================================ */
+const SEED_ROWS = [
+  // Stephen Curry (18 seasons 2009-2010 to 2026-2027)
+  ['Stephen Curry','2009-2010','GSW','PG',80,36.2,17.5,4.5,5.9,1.9,0.2,null,46.2,2.1,4.8,43.7,null,'P'],
+  ['Stephen Curry','2010-2011','GSW','PG',74,33.6,18.6,3.9,5.8,1.5,0.3,null,null,2.0,null,null,93.4,'P'],
+  ['Stephen Curry','2011-2012','GSW','PG',26,null,14.7,3.4,5.3,1.5,0.3,null,null,2.1,null,null,null,'P'],
+  ['Stephen Curry','2012-2013','GSW','PG',78,null,22.9,4.0,6.9,null,null,null,null,null,null,null,null,'P'],
+  ['Stephen Curry','2013-2014','GSW','PG',78,36.5,24.0,4.3,8.5,1.6,0.2,3.8,47.1,3.4,7.9,42.4,88.5,''],
+  ['Stephen Curry','2014-2015','GSW','PG',80,32.7,23.8,4.3,7.7,2.0,0.2,3.1,48.7,3.6,8.1,44.3,91.4,''],
+  ['Stephen Curry','2015-2016','GSW','PG',79,34.2,30.1,5.4,6.7,2.1,0.2,3.3,50.4,5.1,11.2,45.4,90.8,''],
+  ['Stephen Curry','2016-2017','GSW','PG',79,34.2,25.3,4.5,6.6,1.8,0.2,3.0,46.8,4.1,10.0,41.1,89.8,''],
+  ['Stephen Curry','2017-2018','GSW','PG',51,32.0,26.4,5.1,6.1,1.6,0.2,3.0,49.5,4.2,9.8,42.3,92.1,''],
+  ['Stephen Curry','2018-2019','GSW','PG',69,33.8,27.3,5.4,5.2,1.3,0.4,2.8,47.2,5.1,11.7,43.7,91.6,''],
+  ['Stephen Curry','2019-2020','GSW','PG',5,27.8,20.8,5.2,6.6,1.0,0.4,3.2,40.2,2.4,9.8,24.5,100.0,''],
+  ['Stephen Curry','2020-2021','GSW','PG',63,34.1,32.0,5.5,5.8,1.2,0.1,3.4,48.2,5.4,12.7,42.1,91.6,''],
+  ['Stephen Curry','2021-2022','GSW','PG',64,34.5,25.5,5.2,6.3,1.3,0.4,3.2,43.7,4.5,11.7,38.0,92.3,''],
+  ['Stephen Curry','2022-2023','GSW','PG',56,34.7,29.4,6.1,6.3,0.9,0.4,3.2,49.3,4.9,11.4,42.7,91.5,''],
+  ['Stephen Curry','2023-2024','GSW','PG',74,32.7,26.4,4.5,5.1,0.7,0.4,2.8,45.0,4.8,11.8,40.8,92.3,''],
+  ['Stephen Curry','2024-2025','GSW','PG',70,32.2,24.5,4.4,6.0,1.1,0.4,2.9,44.8,4.4,11.2,39.7,93.3,''],
+  ['Stephen Curry','2025-2026','GSW','PG',43,30.9,26.6,3.6,4.7,1.1,0.4,2.8,46.8,4.4,11.3,39.3,92.3,''],
+  ['Stephen Curry','2026-2027','GSW','PG',16,28.0,28.9,3.6,4.1,0.8,0.2,1.9,52.1,4.8,9.9,48.4,96.5,''],
+
+  // LeBron James (2003-2004, 2007-2008 partial + 2013-2014 to 2026-2027)
+  ['LeBron James','2003-2004','CLE','SF',null,null,20.9,5.5,5.9,null,null,null,null,null,null,null,null,'P'],
+  ['LeBron James','2007-2008','CLE','SF',null,null,30.0,null,null,null,null,null,null,null,null,null,null,'P'],
+  ['LeBron James','2013-2014','MIA','SF',77,37.7,27.1,6.9,6.3,1.6,0.3,3.5,56.7,1.5,4.0,37.9,75.0,''],
+  ['LeBron James','2014-2015','CLE','SF',69,36.1,25.3,6.0,7.4,1.6,0.7,3.9,48.8,1.7,4.9,35.4,71.0,''],
+  ['LeBron James','2015-2016','CLE','SF',76,35.6,25.3,7.4,6.8,1.4,0.6,3.3,52.0,1.1,3.7,30.9,73.1,''],
+  ['LeBron James','2016-2017','CLE','SF',74,38.2,26.4,8.6,8.7,1.2,0.6,4.1,54.8,1.7,4.6,36.3,67.4,''],
+  ['LeBron James','2017-2018','CLE','PF',82,36.9,27.5,8.6,9.1,1.4,0.9,4.2,54.2,1.8,5.0,36.7,73.1,''],
+  ['LeBron James','2018-2019','LAL','SF',55,35.2,27.4,8.5,8.3,1.3,0.6,3.6,51.0,2.0,6.0,33.9,66.5,''],
+  ['LeBron James','2019-2020','LAL','PG',67,34.6,25.3,7.8,10.2,1.2,0.5,3.9,49.3,2.2,6.3,34.8,69.3,''],
+  ['LeBron James','2020-2021','LAL','PG',45,33.4,25.0,7.7,7.8,1.1,0.6,3.7,51.3,2.3,6.3,36.5,69.8,''],
+  ['LeBron James','2021-2022','LAL','PF',56,37.2,30.3,8.2,6.2,1.3,1.1,3.5,52.4,2.9,8.0,35.9,75.6,''],
+  ['LeBron James','2022-2023','LAL','PF',55,35.5,28.9,8.3,6.8,0.9,0.6,3.2,50.0,2.2,6.9,32.1,76.8,''],
+  ['LeBron James','2023-2024','LAL','PF',71,35.3,25.7,7.3,8.3,1.3,0.5,3.5,54.0,2.1,5.1,41.0,75.0,''],
+  ['LeBron James','2024-2025','LAL','PF',70,34.9,24.4,7.8,8.2,1.0,0.6,3.7,51.3,2.1,5.7,37.6,78.2,''],
+  ['LeBron James','2025-2026','LAL','SF',60,33.2,20.9,6.1,7.2,1.2,0.6,3.0,51.5,1.3,4.1,31.7,73.7,''],
+  ['LeBron James','2026-2027','PHI','SF',23,32.9,17.8,6.4,6.5,1.0,0.6,2.4,51.2,1.8,4.4,41.2,73.4,''],
+
+  // Michael Jordan
+  ['Michael Jordan','1984-1985','CHI','SG',82,38.3,28.2,6.5,5.9,2.4,0.8,3.5,51.5,0.1,0.6,17.3,84.5,''],
+  ['Michael Jordan','1985-1986','CHI','SG',18,25.1,22.7,3.6,2.9,2.1,1.2,2.5,45.7,0.2,1.0,16.7,84.0,''],
+  ['Michael Jordan','1986-1987','CHI','SG',82,40.0,37.1,5.2,4.6,2.9,1.5,3.3,48.2,0.1,0.8,18.2,85.7,''],
+  ['Michael Jordan','1987-1988','CHI','SG',82,40.4,35.0,5.5,5.9,3.2,1.6,3.1,53.5,0.1,0.6,13.2,84.1,''],
+  ['Michael Jordan','1988-1989','CHI','SG',81,40.2,32.5,8.0,8.0,2.9,0.8,3.6,53.8,0.3,1.2,27.6,85.0,''],
+  ['Michael Jordan','1989-1990','CHI','SG',82,39.0,33.6,6.9,6.3,2.8,0.7,3.0,52.6,1.1,3.0,37.6,84.8,''],
+  ['Michael Jordan','1990-1991','CHI','SG',82,37.0,31.5,6.0,5.5,2.7,1.0,2.5,53.9,0.4,1.1,31.2,85.1,''],
+  ['Michael Jordan','1991-1992','CHI','SG',80,38.8,30.1,6.4,6.1,2.3,0.9,2.5,51.9,0.3,1.3,27.0,83.2,''],
+  ['Michael Jordan','1992-1993','CHI','SG',78,39.3,32.6,6.7,5.5,2.8,0.8,2.7,49.5,1.0,2.9,35.2,83.7,''],
+  ['Michael Jordan','1994-1995','CHI','SG',17,null,26.9,null,null,null,null,null,null,null,null,null,null,'P'],
+  ['Michael Jordan','1995-1996','CHI','SG',82,null,30.4,6.6,4.3,null,null,null,null,null,null,null,null,'P'],
+  ['Michael Jordan','1996-1997','CHI','SG',null,null,29.7,null,null,null,null,null,null,null,null,null,null,'P'],
+  ['Michael Jordan','1997-1998','CHI','SG',null,null,28.7,null,null,null,null,null,null,null,null,null,null,'P'],
+
+  // Kobe Bryant (20 seasons)
+  ['Kobe Bryant','1996-1997','LAL','SG',71,15.5,7.6,1.9,1.3,0.7,0.3,1.6,41.7,0.7,1.9,37.5,81.9,''],
+  ['Kobe Bryant','1997-1998','LAL','SG',79,26.0,15.4,3.1,2.5,0.9,0.5,2.0,42.8,0.9,2.8,34.1,79.4,''],
+  ['Kobe Bryant','1998-1999','LAL','SG',50,37.9,19.9,5.3,3.8,1.4,1.0,3.1,46.5,0.5,2.0,26.7,83.9,''],
+  ['Kobe Bryant','1999-2000','LAL','SG',66,38.2,22.5,6.3,4.9,1.6,0.9,2.8,46.8,0.7,2.2,31.9,82.1,''],
+  ['Kobe Bryant','2000-2001','LAL','SG',68,40.9,28.5,5.9,5.0,1.7,0.6,3.2,46.4,0.9,2.9,30.5,85.3,''],
+  ['Kobe Bryant','2001-2002','LAL','SG',80,38.3,25.2,5.5,5.5,1.5,0.4,2.8,46.9,0.4,1.7,25.0,82.9,''],
+  ['Kobe Bryant','2002-2003','LAL','SG',82,41.5,30.0,6.9,5.9,2.2,0.8,3.5,45.1,1.5,4.0,38.3,84.3,''],
+  ['Kobe Bryant','2003-2004','LAL','SG',65,37.6,24.0,5.5,5.1,1.7,0.4,2.6,43.8,1.1,3.3,32.7,85.2,''],
+  ['Kobe Bryant','2004-2005','LAL','SG',66,40.7,27.6,5.9,6.0,1.3,0.8,4.1,43.3,2.0,5.9,33.9,81.6,''],
+  ['Kobe Bryant','2005-2006','LAL','SG',80,41.0,35.4,5.3,4.5,1.8,0.4,3.1,45.0,2.3,6.5,34.7,85.0,''],
+  ['Kobe Bryant','2006-2007','LAL','SG',77,40.8,31.6,5.7,5.4,1.4,0.5,3.3,46.3,1.8,5.2,34.4,86.8,''],
+  ['Kobe Bryant','2007-2008','LAL','SG',82,38.9,28.3,6.3,5.4,1.8,0.5,3.1,45.9,1.8,5.1,36.1,84.0,''],
+  ['Kobe Bryant','2008-2009','LAL','SG',82,36.1,26.8,5.2,4.9,1.5,0.5,2.6,46.7,1.4,4.1,35.1,85.6,''],
+  ['Kobe Bryant','2009-2010','LAL','SG',73,38.8,27.0,5.4,5.0,1.5,0.3,3.2,45.6,1.4,4.1,32.9,81.1,''],
+  ['Kobe Bryant','2010-2011','LAL','SG',82,33.9,25.3,5.1,4.7,1.2,0.1,3.0,45.1,1.4,4.3,32.3,82.8,''],
+  ['Kobe Bryant','2011-2012','LAL','SG',58,38.5,27.9,5.4,4.6,1.2,0.3,3.5,43.0,1.5,4.9,30.3,84.5,''],
+  ['Kobe Bryant','2012-2013','LAL','SG',78,38.6,27.3,5.6,6.0,1.4,0.3,3.7,46.3,1.7,5.2,32.4,83.9,''],
+  ['Kobe Bryant','2013-2014','LAL','SG',6,29.5,13.8,4.3,6.3,1.2,0.2,5.7,42.5,0.5,2.7,18.8,85.7,''],
+  ['Kobe Bryant','2014-2015','LAL','SG',35,34.5,22.3,5.7,5.6,1.3,0.2,3.7,37.3,1.5,5.3,29.3,81.3,''],
+  ['Kobe Bryant','2015-2016','LAL','SF',66,28.2,17.6,3.7,2.8,0.9,0.2,2.0,35.8,2.0,7.1,28.5,82.6,''],
+
+  // Tim Duncan (19 seasons)
+  ['Tim Duncan','1997-1998','SAS','PF',82,39.1,21.1,11.9,2.7,0.7,2.5,3.4,54.9,0.0,0.1,0.0,66.2,''],
+  ['Tim Duncan','1998-1999','SAS','PF',50,39.3,21.7,11.4,2.4,0.9,2.5,2.9,49.5,0.0,0.1,14.3,69.0,''],
+  ['Tim Duncan','1999-2000','SAS','PF',74,38.9,23.2,12.4,3.2,0.9,2.2,3.3,49.0,0.0,0.1,9.1,76.1,''],
+  ['Tim Duncan','2000-2001','SAS','PF',82,38.7,22.2,12.2,3.0,0.9,2.3,3.0,49.9,0.1,0.3,25.9,61.8,''],
+  ['Tim Duncan','2001-2002','SAS','PF',82,40.6,25.5,12.7,3.7,0.7,2.5,3.2,50.8,0.0,0.1,10.0,79.9,''],
+  ['Tim Duncan','2002-2003','SAS','PF',81,39.3,23.3,12.9,3.9,0.7,2.9,3.1,51.3,0.1,0.3,27.3,71.0,''],
+  ['Tim Duncan','2003-2004','SAS','PF',69,36.6,22.3,12.4,3.1,0.9,2.7,2.7,50.1,0.0,0.2,16.7,59.9,''],
+  ['Tim Duncan','2004-2005','SAS','PF',66,33.4,20.3,11.1,2.7,0.7,2.6,1.9,49.6,0.0,0.1,33.3,67.0,''],
+  ['Tim Duncan','2005-2006','SAS','PF',80,34.8,18.6,11.0,3.2,0.9,2.0,2.5,48.4,0.0,0.1,40.0,62.9,''],
+  ['Tim Duncan','2006-2007','SAS','C',80,34.1,20.0,10.6,3.4,0.8,2.4,2.8,54.6,0.0,0.1,11.1,63.7,''],
+  ['Tim Duncan','2007-2008','SAS','C',78,34.0,19.3,11.3,2.8,0.7,1.9,2.3,49.7,0.0,0.1,0.0,73.0,''],
+  ['Tim Duncan','2008-2009','SAS','C',75,33.7,19.3,10.7,3.5,0.5,1.7,2.2,50.4,0.0,0.0,0.0,69.2,''],
+  ['Tim Duncan','2009-2010','SAS','C',78,31.3,17.9,10.1,3.2,0.6,1.5,1.8,51.8,0.0,0.1,18.2,72.5,''],
+  ['Tim Duncan','2010-2011','SAS','C',76,28.4,13.4,8.9,2.7,0.7,1.9,1.6,50.0,0.0,0.1,0.0,71.6,''],
+  ['Tim Duncan','2011-2012','SAS','C',58,28.2,15.4,9.0,2.3,0.7,1.5,1.7,49.2,0.0,0.1,0.0,69.5,''],
+  ['Tim Duncan','2012-2013','SAS','C',69,30.1,17.8,9.9,2.7,0.7,2.7,2.1,50.2,0.0,0.1,28.6,81.7,''],
+  ['Tim Duncan','2013-2014','SAS','C',74,29.2,15.1,9.7,3.0,0.6,1.9,2.1,49.0,0.0,0.1,0.0,73.1,''],
+  ['Tim Duncan','2014-2015','SAS','C',77,28.9,13.9,9.1,3.0,0.8,2.0,1.7,51.2,0.0,0.1,28.6,74.0,''],
+  ['Tim Duncan','2015-2016','SAS','C',61,25.2,8.6,7.3,2.7,0.8,1.3,1.5,48.8,0.0,0.0,0.0,70.2,''],
+
+  // Shaquille O'Neal (19 seasons incl. 2007-2008 MIA/PHO split)
+  ["Shaquille O'Neal",'1992-1993','ORL','C',81,37.9,23.4,13.9,1.9,0.7,3.5,3.8,56.2,0.0,0.0,0.0,59.2,''],
+  ["Shaquille O'Neal",'1993-1994','ORL','C',81,39.8,29.3,13.2,2.4,0.9,2.9,2.7,59.9,0.0,0.0,0.0,55.4,''],
+  ["Shaquille O'Neal",'1994-1995','ORL','C',79,37.0,29.3,11.4,2.7,0.9,2.4,2.6,58.3,0.0,0.1,0.0,53.3,''],
+  ["Shaquille O'Neal",'1995-1996','ORL','C',54,36.0,26.6,11.0,2.9,0.6,2.1,2.9,57.3,0.0,0.0,50.0,48.7,''],
+  ["Shaquille O'Neal",'1996-1997','LAL','C',51,38.1,26.2,12.5,3.1,0.9,2.9,2.9,55.7,0.0,0.1,0.0,48.4,''],
+  ["Shaquille O'Neal",'1997-1998','LAL','C',60,36.3,28.3,11.4,2.4,0.7,2.4,2.9,58.4,0.0,0.0,0.0,52.7,''],
+  ["Shaquille O'Neal",'1998-1999','LAL','C',49,34.8,26.3,10.7,2.3,0.7,1.7,2.5,57.6,0.0,0.0,0.0,54.0,''],
+  ["Shaquille O'Neal",'1999-2000','LAL','C',79,40.0,29.7,13.6,3.8,0.5,3.0,2.8,57.4,0.0,0.0,0.0,52.4,''],
+  ["Shaquille O'Neal",'2000-2001','LAL','C',74,39.5,28.7,12.7,3.7,0.6,2.8,2.9,57.2,0.0,0.0,0.0,51.3,''],
+  ["Shaquille O'Neal",'2001-2002','LAL','C',67,36.1,27.2,10.7,3.0,0.6,2.0,2.6,57.9,0.0,0.0,0.0,55.5,''],
+  ["Shaquille O'Neal",'2002-2003','LAL','C',67,37.8,27.5,11.1,3.1,0.6,2.4,2.9,57.4,0.0,0.0,0.0,62.2,''],
+  ["Shaquille O'Neal",'2003-2004','LAL','C',67,36.8,21.5,11.5,2.9,0.5,2.5,2.9,58.4,0.0,0.0,0.0,49.0,''],
+  ["Shaquille O'Neal",'2004-2005','MIA','C',73,34.1,22.9,10.4,2.7,0.5,2.3,2.8,60.1,0.0,0.0,0.0,46.1,''],
+  ["Shaquille O'Neal",'2005-2006','MIA','C',59,30.6,20.0,9.2,1.9,0.4,1.8,2.8,60.0,0.0,0.0,0.0,46.9,''],
+  ["Shaquille O'Neal",'2006-2007','MIA','C',40,28.4,17.3,7.4,2.0,0.2,1.4,2.4,59.1,0.0,0.0,0.0,42.2,''],
+  ["Shaquille O'Neal",'2007-2008','MIA','C',33,28.6,14.2,7.8,1.4,0.6,1.6,3.0,58.1,0.0,0.0,0.0,49.4,''],
+  ["Shaquille O'Neal",'2007-2008','PHO','C',28,28.7,12.9,10.6,1.7,0.5,1.2,3.0,61.1,0.0,0.0,0.0,51.3,''],
+  ["Shaquille O'Neal",'2008-2009','PHO','C',75,30.0,17.8,8.4,1.7,0.7,1.4,2.2,60.9,0.0,0.0,0.0,59.5,''],
+  ["Shaquille O'Neal",'2009-2010','CLE','C',53,23.4,12.0,6.7,1.5,0.3,1.2,2.0,56.6,0.0,0.0,0.0,49.6,''],
+  ["Shaquille O'Neal",'2010-2011','BOS','C',37,20.3,9.2,4.8,0.7,0.4,1.1,1.5,66.7,0.0,0.0,0.0,55.7,''],
+
+  // Kevin Durant (2013-2014 to 2026-2027 incl. 2022-2023 BRK/PHO & HOU)
+  ['Kevin Durant','2013-2014','OKC','SF',81,38.5,32.0,7.4,5.5,1.3,0.7,3.5,50.3,2.4,6.1,39.1,87.3,''],
+  ['Kevin Durant','2014-2015','OKC','SF',27,33.8,25.4,6.6,4.1,0.9,0.9,2.7,51.0,2.4,5.9,40.3,85.4,''],
+  ['Kevin Durant','2015-2016','OKC','SF',72,35.8,28.2,8.2,5.0,1.0,1.2,3.5,50.5,2.6,6.7,38.7,89.8,''],
+  ['Kevin Durant','2016-2017','GSW','SF',62,33.9,25.1,8.3,4.8,1.1,1.6,2.2,53.7,1.9,5.0,37.5,87.5,''],
+  ['Kevin Durant','2017-2018','GSW','PF',68,34.2,26.4,6.8,5.4,0.7,1.8,3.0,51.6,2.5,6.1,41.9,88.9,''],
+  ['Kevin Durant','2018-2019','GSW','SF',78,34.6,26.0,6.4,5.9,0.7,1.1,2.9,52.1,1.8,5.0,35.3,88.5,''],
+  ['Kevin Durant','2020-2021','BRK','PF',35,33.1,26.9,7.1,5.6,0.7,1.3,3.4,53.7,2.4,5.4,45.0,88.2,''],
+  ['Kevin Durant','2021-2022','BRK','PF',55,37.2,29.9,7.4,6.4,0.9,0.9,3.5,51.8,2.1,5.5,38.3,91.0,''],
+  ['Kevin Durant','2022-2023','BRK','PF',39,35.9,29.7,6.7,5.3,0.8,1.5,3.5,55.9,1.8,4.8,37.6,93.4,''],
+  ['Kevin Durant','2022-2023','PHO','PF',8,33.6,26.0,6.4,3.5,0.3,1.3,2.5,57.0,2.8,5.1,53.7,83.3,''],
+  ['Kevin Durant','2023-2024','PHO','PF',75,37.2,27.1,6.6,5.0,0.9,1.2,3.3,52.3,2.2,5.4,41.3,85.6,''],
+  ['Kevin Durant','2024-2025','PHO','PF',62,36.5,26.6,6.0,4.2,0.8,1.2,3.1,52.7,2.6,6.0,43.0,83.9,''],
+  ['Kevin Durant','2025-2026','HOU','PF',78,36.4,26.0,5.5,4.8,0.8,0.9,3.2,52.0,2.4,5.8,41.3,87.4,''],
+  ['Kevin Durant','2026-2027','HOU','PF',29,33.2,21.4,4.8,3.8,0.6,0.7,2.5,51.4,1.6,4.1,39.0,88.2,''],
+
+  // Nikola Jokić (12 seasons)
+  ['Nikola Jokić','2015-2016','DEN','C',80,21.7,10.0,7.0,2.4,1.0,0.6,1.3,51.2,0.4,1.1,33.3,81.1,''],
+  ['Nikola Jokić','2016-2017','DEN','C',73,28.4,16.7,9.8,4.9,0.8,0.8,2.3,57.8,0.6,1.9,32.4,82.5,''],
+  ['Nikola Jokić','2017-2018','DEN','C',75,32.5,18.5,10.7,6.1,1.2,0.8,2.8,49.9,1.5,3.7,39.6,85.0,''],
+  ['Nikola Jokić','2018-2019','DEN','C',80,31.3,20.1,10.8,7.3,1.4,0.7,3.1,51.1,1.0,3.4,30.7,82.1,''],
+  ['Nikola Jokić','2019-2020','DEN','C',73,32.0,19.9,9.7,7.0,1.2,0.6,3.1,52.8,1.1,3.5,31.4,81.7,''],
+  ['Nikola Jokić','2020-2021','DEN','C',72,34.5,26.4,10.8,8.3,1.3,0.7,3.1,56.6,1.3,3.3,38.8,86.8,''],
+  ['Nikola Jokić','2021-2022','DEN','C',74,33.4,27.1,13.8,7.9,1.5,0.9,3.8,58.3,1.3,3.9,33.7,81.0,''],
+  ['Nikola Jokić','2022-2023','DEN','C',69,33.7,24.5,11.8,9.8,1.3,0.7,3.6,63.2,0.8,2.2,38.3,82.2,''],
+  ['Nikola Jokić','2023-2024','DEN','C',79,34.6,26.4,12.4,9.0,1.4,0.9,3.0,58.3,1.1,2.9,35.9,81.7,''],
+  ['Nikola Jokić','2024-2025','DEN','C',70,36.7,29.6,12.7,10.2,1.8,0.6,3.3,57.6,2.0,4.7,41.7,80.0,''],
+  ['Nikola Jokić','2025-2026','DEN','C',65,34.8,27.7,12.9,10.7,1.4,0.8,3.7,56.9,1.7,4.5,38.0,83.1,''],
+  ['Nikola Jokić','2026-2027','DEN','C',27,36.1,23.6,10.1,8.9,1.5,0.7,3.7,52.9,1.3,4.0,32.7,85.8,''],
+
+  // Victor Wembanyama (4 seasons)
+  ['Victor Wembanyama','2023-2024','SAS','C',71,29.7,21.4,10.6,3.9,1.2,3.6,3.7,46.5,1.8,5.5,32.5,79.6,''],
+  ['Victor Wembanyama','2024-2025','SAS','C',46,33.2,24.3,11.0,3.7,1.1,3.8,3.2,47.6,3.1,8.8,35.2,83.6,''],
+  ['Victor Wembanyama','2025-2026','SAS','C',64,29.2,25.0,11.5,3.1,1.0,3.1,2.4,51.2,1.9,5.5,34.9,82.7,''],
+  ['Victor Wembanyama','2026-2027','SAS','C',28,31.7,31.9,12.5,3.1,1.3,3.8,2.2,53.1,2.1,6.3,33.9,79.5,''],
+
+  // Wilt Chamberlain
+  ['Wilt Chamberlain','1961-1962','PHW','C',80,null,50.4,25.7,2.4,null,null,null,null,0.0,0.0,0.0,null,'P'],
+
+  // Dennis Rodman (14 partial seasons)
+  ['Dennis Rodman','1986-1987','DET','SF',77,null,6.5,4.3,0.7,null,null,null,null,null,null,null,null,'P'],
+  ['Dennis Rodman','1987-1988','DET','SF',82,null,11.6,8.7,1.3,null,null,null,null,null,null,null,null,'P'],
+  ['Dennis Rodman','1988-1989','DET','SF',82,null,9.0,9.4,1.2,null,null,null,null,null,null,null,null,'P'],
+  ['Dennis Rodman','1989-1990','DET','SF',82,null,8.8,9.7,0.9,null,null,null,null,null,null,null,null,'P'],
+  ['Dennis Rodman','1990-1991','DET','SF',82,null,8.2,12.5,1.0,null,null,null,null,null,null,null,null,'P'],
+  ['Dennis Rodman','1991-1992','DET','PF',82,null,9.8,18.7,2.3,null,null,null,null,null,null,null,null,'P'],
+  ['Dennis Rodman','1992-1993','DET','PF',62,null,7.5,18.3,1.6,null,null,null,null,null,null,null,null,'P'],
+  ['Dennis Rodman','1993-1994','SAS','PF',79,null,4.7,17.3,2.3,null,null,null,null,null,null,null,null,'P'],
+  ['Dennis Rodman','1994-1995','SAS','PF',49,null,7.1,16.8,2.0,null,null,null,null,null,null,null,null,'P'],
+  ['Dennis Rodman','1995-1996','CHI','PF',64,null,5.5,14.9,2.5,null,null,null,null,null,null,null,null,'P'],
+  ['Dennis Rodman','1996-1997','CHI','PF',55,null,5.7,16.1,3.1,null,null,null,null,null,null,null,null,'P'],
+  ['Dennis Rodman','1997-1998','CHI','PF',80,null,4.7,15.0,2.9,null,null,null,null,null,null,null,null,'P'],
+  ['Dennis Rodman','1998-1999','LAL','PF',23,null,2.1,11.2,1.3,null,null,null,null,null,null,null,null,'P'],
+  ['Dennis Rodman','1999-2000','DAL','PF',12,null,2.8,14.3,1.2,null,null,null,null,null,null,null,null,'P'],
+
+  // Robert Horry (incl. 1996-1997 PHO/LAL split)
+  ['Robert Horry','1992-1993','HOU','SF',79,null,10.1,5.0,2.4,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','1993-1994','HOU','SF',81,null,9.9,5.4,2.9,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','1994-1995','HOU','PF',64,null,10.2,5.1,3.4,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','1995-1996','HOU','PF',71,null,12.0,5.8,4.0,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','1996-1997','PHO','PF',32,null,6.9,3.7,1.7,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','1996-1997','LAL','PF',22,null,9.2,5.4,2.5,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','1997-1998','LAL','PF',72,null,7.4,7.5,2.3,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','1998-1999','LAL','PF',38,null,4.9,4.0,1.5,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','1999-2000','LAL','PF',76,null,5.7,4.8,1.6,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','2000-2001','LAL','PF',79,null,5.2,3.7,1.6,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','2001-2002','LAL','PF',81,null,6.8,5.9,2.9,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','2002-2003','LAL','PF',80,null,6.5,6.4,2.9,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','2003-2004','SAS','PF',81,null,4.8,3.4,1.2,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','2004-2005','SAS','PF',75,null,6.0,3.6,1.1,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','2005-2006','SAS','PF',63,null,5.1,3.8,1.3,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','2006-2007','SAS','PF',68,null,3.9,3.4,1.1,null,null,null,null,null,null,null,null,'P'],
+  ['Robert Horry','2007-2008','SAS','PF',45,null,2.5,2.4,1.0,null,null,null,null,null,null,null,null,'P'],
+
+  // Busts & 1-Game Players
+  ['Darko Miličić','2003-2004','DET','C',34,4.7,1.4,1.3,0.2,0.2,0.4,null,26.2,0.0,null,0.0,58.3,'P'],
+  ['Darko Miličić','2004-2005','DET','C',37,6.9,1.8,1.2,0.2,0.1,0.5,null,32.9,0.0,0.0,0.0,70.8,'P'],
+  ['Darko Miličić','2005-2006','DET','C',25,5.6,1.5,1.1,0.4,0.1,0.6,null,51.5,0.0,null,0.0,37.5,'P'],
+  ['Darko Miličić','2005-2006','ORL','C',30,20.9,7.6,4.1,1.1,0.4,2.1,null,50.7,0.0,0.0,0.0,59.5,'P'],
+  ['Darko Miličić','2006-2007','ORL','C',80,23.9,8.0,5.5,1.1,0.6,1.8,null,45.4,0.0,null,0.0,61.3,'P'],
+  ['Darko Miličić','2007-2008','MEM','C',70,23.8,7.2,6.1,0.8,0.5,1.6,null,43.8,0.0,null,0.0,55.4,'P'],
+  ['Darko Miličić','2008-2009','MEM','C',61,17.0,5.5,4.3,0.6,0.4,0.8,null,51.5,0.0,0.0,0.0,56.2,'P'],
+  ['Darko Miličić','2009-2010','NYK','C',8,8.9,2.0,2.3,0.5,0.5,0.1,null,47.1,0.0,0.0,0.0,null,'P'],
+  ['Darko Miličić','2009-2010','MIN','C',24,25.6,8.3,5.5,1.8,0.8,1.4,null,49.2,0.0,0.0,0.0,53.6,'P'],
+  ['Darko Miličić','2010-2011','MIN','C',69,24.4,8.8,5.2,1.5,0.8,2.0,null,46.9,0.0,0.0,0.0,55.7,'P'],
+  ['Darko Miličić','2011-2012','MIN','C',29,16.3,4.6,3.3,0.6,0.3,0.9,null,45.4,0.0,0.0,0.0,43.2,'P'],
+  ['Darko Miličić','2012-2013','BOS','C',1,5.0,0.0,1.0,0.0,0.0,0.0,null,0.0,0.0,0.0,0.0,null,'1G'],
+  ['Anthony Bennett','2013-2014','CLE','PF',52,null,4.2,3.0,0.3,null,null,null,null,null,null,null,null,'P'],
+  ['JamesOn Curry','2009-2010','LAC','PG',1,0.07,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,'1G']
+];
+
+function rowToObj(r) {
+  return {
+    id: `${r[0]}|${r[1]}|${r[2]}`,
+    name: r[0], season: r[1], tm: r[2], pos: r[3] || 'SF',
+    g: r[4], mp: r[5], pts: r[6], trb: r[7], ast: r[8],
+    stl: r[9], blk: r[10], tov: r[11], fgPct: r[12],
+    pm3: r[13], pa3: r[14], p3Pct: r[15], ftPct: r[16],
+    tag: r[17] || ''
+  };
+}
+
+let DB = SEED_ROWS.map(rowToObj);
+let teamA = [];
+let teamB = [];
+let cancelFlag = false;
+let lastRun = null; // Stores summary, samples, agg, stateGraph, etc.
+let currentMatch = null;
+let currentSeries = null;
+let curLbTab = 'mvp';
+let curPView = 'avgGame';
+let curPCat = 'basic';
+let curBCat = 'basic';
+let pSortCol = 'gmsc', pSortDir = -1;
+let bSortCol = 'pts', bSortDir = -1;
+
+/* ============================================================================
+   3. SEASON FORMATTING & INDEXEDDB PERSISTENCE
+   ============================================================================ */
+function formatSeasonYYYY(raw) {
+  if (!raw) return '2025-2026';
+  const s = String(raw).trim().replace(/[–—/]/g, '-');
+  let m = s.match(/^(\d{4})-(\d{4})$/);
+  if (m) return `${m[1]}-${m[2]}`;
+  m = s.match(/^(\d{4})-(\d{2})$/);
+  if (m) {
+    const start = parseInt(m[1], 10);
+    return `${start}-${start + 1}`;
+  }
+  m = s.match(/^(\d{4})$/);
+  if (m) {
+    const endYr = parseInt(m[1], 10);
+    return `${endYr - 1}-${endYr}`;
+  }
+  return s;
+}
+function seasonEndYear(yyyy) {
+  const m = String(yyyy).match(/(\d{4})$/);
+  return m ? parseInt(m[1], 10) : 2026;
+}
+function getEraObj(endYr) {
+  if (endYr <= 1954) return ERAS[0];
+  if (endYr <= 1979) return ERAS[1];
+  if (endYr <= 1994) return ERAS[2];
+  if (endYr <= 1997) return ERAS[3];
+  if (endYr <= 2004) return ERAS[4];
+  if (endYr <= 2014) return ERAS[5];
+  if (endYr <= 2020) return ERAS[6];
+  return ERAS[7];
+}
+
+const IDB_NAME = 'nba_all_era_sim_v1';
+const IDB_STORE = 'seasons';
+function openIDB() {
+  return new Promise((res, rej) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = e => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+      };
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => rej(req.error);
+    } catch (err) { rej(err); }
+  });
+}
+async function saveDBToIDB(rows) {
+  // Each chunk gets its own transaction. An IndexedDB transaction can become
+  // inactive between event-loop turns, so yielding inside one transaction is unsafe.
+  let db;
+  try {
+    db = await openIDB();
+    const chunkSize = 5000;
+    for (let start = 0; start < rows.length; start += chunkSize) {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        const store = tx.objectStore(IDB_STORE);
+        if (start === 0) store.clear();
+        const end = Math.min(start + chunkSize, rows.length);
+        for (let i = start; i < end; i++) store.put(rows[i]);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error('IndexedDB write failed'));
+        tx.onabort = () => reject(tx.error || new Error('IndexedDB write aborted'));
+      });
+      // Yield between transactions so large imports do not monopolize the UI.
+      if (start + chunkSize < rows.length) await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    db.close();
+    return true;
+  } catch {
+    if (db) db.close();
+    return false;
+  }
+}
+async function loadDBFromIDB() {
+  try {
+    const db = await openIDB();
+    return new Promise(res => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).getAll();
+      req.onsuccess = () => res(req.result && req.result.length ? req.result : null);
+      req.onerror = () => res(null);
+    });
+  } catch { return null; }
+}
+function updateDbBadge() {
+  const uniq = new Set(DB.map(x => x.name.toLowerCase())).size;
+  document.getElementById('dbCount').textContent = DB.length.toLocaleString();
+  document.getElementById('dbUnique').textContent = uniq.toLocaleString();
+}
+
+/* ============================================================================
+   4. CSV / JSON IMPORTER
+   ============================================================================ */
+function parseCSVLine(line) {
+  const out = []; let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQ && line[i+1] === '"') { cur += '"'; i++; }
+      else inQ = !inQ;
+    } else if (ch === ',' && !inQ) { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+function pickNum(v) {
+  if (v === undefined || v === null || v === '' || v === 'NA' || v === 'NaN') return null;
+  const n = parseFloat(String(v).replace('%', ''));
+  return Number.isFinite(n) ? n : null;
+}
+function normPct(v) {
+  const n = pickNum(v);
+  if (n === null) return null;
+  return n <= 1.05 && n > 0 ? +(n * 100).toFixed(1) : +n.toFixed(1);
+}
+async function handleFileImport(file) {
+  const statusEl = document.getElementById('importStatus');
+  statusEl.style.color = 'var(--warn)';
+  statusEl.textContent = `Parsing ${file.name}...`;
+  try {
+    const text = await file.text();
+    let parsed = [];
+    if (file.name.toLowerCase().endsWith('.json')) {
+      const json = JSON.parse(text);
+      if (Array.isArray(json)) parsed = json.map(o => ({ ...o, season: formatSeasonYYYY(o.season) }));
+    } else {
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length);
+      const headers = parseCSVLine(lines[0]).map(h => h.trim().toLowerCase());
+      const find = (...names) => names.map(n => headers.indexOf(n)).find(i => i >= 0);
+
+      const iName = find('player','player_name','name');
+      const iSeason = find('season','year');
+      const iTm = find('tm','team','team_abbreviation');
+      const iPos = find('pos','position');
+      const iG = find('g','gp','games');
+      const iMP = find('mp_per_game','mp','mpg');
+      const iPTS = find('pts_per_game','pts','ppg');
+      const iTRB = find('trb_per_game','trb','reb','rpg');
+      const iAST = find('ast_per_game','ast','apg');
+      const iSTL = find('stl_per_game','stl','spg');
+      const iBLK = find('blk_per_game','blk','bpg');
+      const iTOV = find('tov_per_game','tov','to');
+      const iFGp = find('fg_percent','fg%','fg_pct');
+      const i3PM = find('x3p_per_game','3p','3pm','fg3m');
+      const i3PA = find('x3pa_per_game','3pa','fg3a');
+      const i3Pp = find('x3p_percent','3p%','3p_pct','fg3_pct');
+      const iFTp = find('ft_percent','ft%','ft_pct');
+
+      if (iName === undefined || iSeason === undefined || iPTS === undefined) {
+        throw new Error('CSV must include Player, Season, and PTS columns.');
+      }
+
+      const keepSplits = document.getElementById('keepSplits').checked;
+      const totSeen = new Set();
+      const rawRows = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = parseCSVLine(lines[i]);
+        const name = (cols[iName] || '').replace(/\*/g, '').trim();
+        if (!name || name === 'Player' || name === 'League Average') continue;
+        const season = formatSeasonYYYY(cols[iSeason]);
+        const tm = (cols[iTm] || 'NBA').trim();
+        const isTot = /^(TOT|\dTM)$/i.test(tm);
+        if (!keepSplits && isTot) totSeen.add(`${name}|${season}`);
+        rawRows.push({ cols, name, season, tm, isTot });
+      }
+      const seenId = new Set();
+      for (const item of rawRows) {
+        if (keepSplits && item.isTot) continue;
+        if (!keepSplits && !item.isTot && totSeen.has(`${item.name}|${item.season}`)) continue;
+        const c = item.cols;
+        const id = `${item.name}|${item.season}|${item.tm}`;
+        if (seenId.has(id)) continue;
+        seenId.add(id);
+        const g = pickNum(c[iG]);
+        let mp = pickNum(c[iMP]);
+        let pts = pickNum(c[iPTS]);
+        let trb = pickNum(c[iTRB]);
+        let ast = pickNum(c[iAST]);
+        let stl = pickNum(c[iSTL]);
+        let blk = pickNum(c[iBLK]);
+        let tov = pickNum(c[iTOV]);
+        let pm3 = pickNum(c[i3PM]);
+        let pa3 = pickNum(c[i3PA]);
+        if (pts !== null && pts > 60 && g && g > 0) {
+          pts = +(pts / g).toFixed(1);
+          if (mp) mp = +(mp / g).toFixed(1);
+          if (trb) trb = +(trb / g).toFixed(1);
+          if (ast) ast = +(ast / g).toFixed(1);
+          if (stl) stl = +(stl / g).toFixed(1);
+          if (blk) blk = +(blk / g).toFixed(1);
+          if (tov) tov = +(tov / g).toFixed(1);
+          if (pm3) pm3 = +(pm3 / g).toFixed(1);
+          if (pa3) pa3 = +(pa3 / g).toFixed(1);
+        }
+        parsed.push({
+          id, name: item.name, season: item.season, tm: item.tm,
+          pos: (c[iPos] || 'SF').split('-')[0].trim() || 'SF',
+          g, mp, pts: pts ?? 0, trb, ast, stl, blk, tov,
+          fgPct: normPct(c[iFGp]), pm3, pa3, p3Pct: normPct(c[i3Pp]), ftPct: normPct(c[iFTp]),
+          tag: (g === 1) ? '1G' : ''
+        });
+      }
+    }
+    if (!parsed.length) throw new Error('No valid player-season rows found.');
+    const map = new Map(DB.map(r => [r.id, r]));
+    for (const r of parsed) map.set(r.id, r);
+    DB = Array.from(map.values()).sort((a,b) => a.name.localeCompare(b.name) || a.season.localeCompare(b.season));
+    updateDbBadge();
+    const ok = await saveDBToIDB(DB);
+    statusEl.style.color = 'var(--ok)';
+    statusEl.textContent = `Imported ${parsed.length.toLocaleString()} player-seasons! Total in app: ${DB.length.toLocaleString()} (${ok ? 'saved to IndexedDB' : 'in-memory only'}).`;
+  } catch (err) {
+    statusEl.style.color = '#fb7185';
+    statusEl.textContent = `Import error: ${err.message}`;
+  }
+}
+
+/* ============================================================================
+   5. ERA TRANSLATION & STINT/POSSESSION SIMULATION ENGINE
+   ============================================================================ */
+let spareG = null;
+function randNorm() {
+  if (spareG !== null) { const v = spareG; spareG = null; return v; }
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  const mag = Math.sqrt(-2.0 * Math.log(u));
+  spareG = mag * Math.sin(2.0 * Math.PI * v);
+  return mag * Math.cos(2.0 * Math.PI * v);
+}
+function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+function fmtNum(v, dec = 1) { return (v === null || v === undefined || Number.isNaN(v)) ? '—' : Number(v).toFixed(dec); }
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function effectivePlayerStats(p, targetEra, adjustMode, minRule) {
+  const nativeEra = getEraObj(seasonEndYear(p.season));
+  const isG = /^(PG|SG)/i.test(p.pos);
+  const isC = /^C/i.test(p.pos);
+  const isPF = /^PF/i.test(p.pos);
+  const rawG = p.g ?? 60;
+  const rawMP = p.mp !== null ? p.mp : (p.pts > 15 ? 34 : p.pts > 7 ? 24 : 14);
+  const safeMP = Math.max(0.05, rawMP);
+  const basePts = p.pts ?? 0;
+  const baseTrb = p.trb ?? (isC ? 7.0 : isG ? 3.2 : 5.0);
+  const baseAst = p.ast ?? (isG ? 4.2 : isC ? 1.5 : 2.2);
+  const baseStl = p.stl ?? (isG ? 1.1 : 0.7);
+  const baseBlk = p.blk ?? (isC ? 1.3 : 0.4);
+  const baseTov = p.tov ?? Math.max(0.4, basePts * 0.11 + baseAst * 0.16);
+  const baseFGp = p.fgPct !== null ? p.fgPct : (nativeEra.tsAvg * 100 - 5.5 + (isC ? 4.5 : 0));
+  const base3PA = p.pa3 !== null ? p.pa3 : (p.pm3 !== null ? p.pm3 * 2.7 : (nativeEra.has3pt ? (isG ? 2.5 : isC ? 0.3 : 1.5) : 0));
+  const base3Pp = p.p3Pct !== null ? p.p3Pct : (nativeEra.has3pt ? 34.5 : 0);
+  const base3PM = p.pm3 !== null ? p.pm3 : (base3PA * base3Pp / 100);
+  const baseFTp = p.ftPct !== null ? p.ftPct : (isG ? 79 : isC ? 66 : 74);
+
+  let scale36 = minRule === 'scale'
+    ? Math.min(36 / Math.max(safeMP, 8), 4.0)
+    : (safeMP < 5 ? (safeMP / 2) : 1.0);
+  if (minRule === 'scale' && rawMP < 1.0) scale36 = 0.25;
+
+  let pts36 = basePts * (minRule === 'scale' ? scale36 : (36 / Math.max(safeMP, 10)));
+  let trb36 = baseTrb * (minRule === 'scale' ? scale36 : (36 / Math.max(safeMP, 10)));
+  let ast36 = baseAst * (minRule === 'scale' ? scale36 : (36 / Math.max(safeMP, 10)));
+  let stl36 = baseStl * (minRule === 'scale' ? scale36 : (36 / Math.max(safeMP, 10)));
+  let blk36 = baseBlk * (minRule === 'scale' ? scale36 : (36 / Math.max(safeMP, 10)));
+  let tov36 = baseTov * (minRule === 'scale' ? scale36 : (36 / Math.max(safeMP, 10)));
+  let pa3_36 = base3PA * (minRule === 'scale' ? scale36 : (36 / Math.max(safeMP, 10)));
+  let pm3_36 = base3PM * (minRule === 'scale' ? scale36 : (36 / Math.max(safeMP, 10)));
+
+  let fgEff = clamp(baseFGp / 100, 0.20, 0.72);
+  let p3Eff = clamp(base3Pp / 100, 0.0, 0.56);
+  let ftEff = clamp(baseFTp / 100, 0.35, 0.96);
+
+  const fga36Proxy = Math.max(2.0, basePts > 0 ? (basePts / Math.max(0.35, fgEff * 2 + 0.35)) * (minRule === 'scale' ? scale36 : 36 / Math.max(safeMP, 10)) : 2.0);
+  let tsProxy = clamp(pts36 / (2 * (fga36Proxy + 0.22 * pts36 / Math.max(0.45, ftEff))), 0.28, 0.75);
+  if (basePts === 0 && baseFGp === 0) tsProxy = 0.30;
+
+  const rotWeight = minRule === 'literal' ? Math.max(0.05, rawMP) : (rawMP < 1 ? 1.5 : Math.max(8, rawMP));
+
+  if (adjustMode === 'rules') {
+    const paceRatio = targetEra.pace / nativeEra.pace;
+    pts36 *= Math.pow(paceRatio, 0.72);
+    trb36 *= Math.pow(paceRatio, 0.65);
+    ast36 *= Math.pow(paceRatio, 0.60);
+    tov36 *= (targetEra.tovMult / nativeEra.tovMult);
+
+    if (!targetEra.has3pt && nativeEra.has3pt) {
+      pts36 = Math.max(0, pts36 - pm3_36 * 0.85);
+      tsProxy = Math.max(0.32, tsProxy - (pm3_36 / Math.max(10, pts36 + pm3_36)) * 0.14);
+      pa3_36 = 0; pm3_36 = 0; p3Eff = 0;
+    } else if (targetEra.has3pt && !nativeEra.has3pt) {
+      const shootTouch = Math.max(0, (baseFTp - 68) / 100);
+      if (!isC && shootTouch > 0.05) {
+        pa3_36 = Math.min(4.0, shootTouch * 12);
+        p3Eff = Math.min(0.38, 0.28 + shootTouch * 0.38);
+        pm3_36 = pa3_36 * p3Eff;
+        tsProxy += 0.012;
+      }
+    } else if (targetEra.threeDist === 22.0 && nativeEra.threeDist > 22.0) {
+      p3Eff = Math.min(0.56, p3Eff + 0.038);
+      pm3_36 = pa3_36 * p3Eff;
+      pts36 += pa3_36 * 0.11;
+      tsProxy += 0.018;
+    } else if (nativeEra.threeDist === 22.0 && targetEra.threeDist > 22.0) {
+      p3Eff = Math.max(0.20, p3Eff - 0.032);
+      pm3_36 = pa3_36 * p3Eff;
+      tsProxy -= 0.014;
+    }
+
+    const handDiff = nativeEra.handCheck - targetEra.handCheck;
+    if (isG || /SF/i.test(p.pos)) {
+      tsProxy += handDiff * 0.022;
+      pts36 *= (1 + handDiff * 0.035);
+      tov36 *= (1 - handDiff * 0.05);
+    }
+    const envShift = (targetEra.tsAvg - nativeEra.tsAvg) * 0.45;
+    tsProxy = clamp(tsProxy + envShift, 0.25, 0.76);
+    pts36 *= (1 + envShift * 0.65);
+    trb36 *= (targetEra.orbMult / nativeEra.orbMult) * 0.5 + 0.5;
+
+    if (rawG < 10) {
+      const conf = 0.72 + (rawG / 10) * 0.28;
+      pts36 *= conf;
+      tsProxy = tsProxy * conf + (targetEra.tsAvg - 0.05) * (1 - conf);
+    }
+  } else {
+    pts36 *= Math.pow(targetEra.pace / nativeEra.pace, 0.5);
+  }
+
+  const relTS = tsProxy - targetEra.tsAvg;
+  const offScore = (pts36 * 0.58) + (relTS * pts36 * 2.1) + (ast36 * 1.15) - (tov36 * 1.15) + (pm3_36 * 0.55);
+  const defScore = (stl36 * 2.6) + (blk36 * 2.0) + (trb36 * 0.45) + (isC ? 1.2 : 0);
+
+  // Derived shooting shares for stint allocation
+  const twoEff = clamp(fgEff * (pa3_36 > 0 ? 1.09 : 1.0), 0.34, 0.72);
+  const ftr = clamp(isC || isPF ? 0.36 : 0.26 + (basePts > 20 ? 0.08 : 0), 0.10, 0.60);
+  const orbShare = isC ? 0.30 : isPF ? 0.24 : 0.13;
+  const perimGravPrior = targetEra.has3pt ? clamp((pa3_36 * 6.5) + Math.max(0, (p3Eff - 0.31) * 190) + (pts36 > 22 && p3Eff > 0.37 ? 16 : 0), -30, 100) : -35;
+  const intGravPrior = clamp((pts36 - pm3_36 * 3) * 2.8 + trb36 * 2.2 + (isC ? 16 : isPF ? 8 : 0) - 20, -30, 95);
+
+  return {
+    raw: p,
+    nativeEra: nativeEra.id,
+    pts36: +pts36.toFixed(1),
+    trb36: +trb36.toFixed(1),
+    ast36: +ast36.toFixed(1),
+    stl36: +stl36.toFixed(1),
+    blk36: +blk36.toFixed(1),
+    tov36: +tov36.toFixed(1),
+    pa3_36: +pa3_36.toFixed(1),
+    pm3_36: +pm3_36.toFixed(1),
+    p3PctAdj: +(p3Eff * 100).toFixed(1),
+    tsAdj: +(tsProxy * 100).toFixed(1),
+    fgEff, twoEff, p3Eff, ftEff, ftr, orbShare,
+    offScore, defScore, rotWeight, rawMP,
+    perimGravPrior, intGravPrior,
+    isC, isPF, isG
+  };
+}
+
+function evaluateTeam(roster, era, adjustMode, chemOn, minRule) {
+  if (!roster.length) return null;
+  const players = roster.map(p => effectivePlayerStats(p, era, adjustMode, minRule));
+  const totalW = players.reduce((s, x) => s + x.rotWeight, 0);
+  let wOff = 0, wDef = 0, w3PA = 0, w3Pct = 0, wTRB = 0, wAST = 0, wTOV = 0, wTS = 0, highU = 0;
+  for (const x of players) {
+    const share = x.rotWeight / totalW;
+    wOff += x.offScore * share; wDef += x.defScore * share;
+    w3PA += x.pa3_36 * share; w3Pct += x.p3PctAdj * share;
+    wTRB += x.trb36 * share; wAST += x.ast36 * share;
+    wTOV += x.tov36 * share; wTS += x.tsAdj * share;
+    if (x.pts36 >= 24) highU++;
+  }
+  let chemMod = 0;
+  if (chemOn) {
+    const spacingBonus = era.has3pt ? Math.min(3.8, (w3PA * (w3Pct / 100)) * 1.1) : 0;
+    const usagePenalty = highU > 2 ? (highU - 2) * 1.35 : 0;
+    const sizePenalty = roster.length < 5 ? (5 - roster.length) * 3.8 : 0;
+    const rimProtect = players.some(x => x.blk36 >= 1.8) ? 1.5 : 0;
+    chemMod = spacingBonus - usagePenalty - sizePenalty + rimProtect;
+  }
+  const eraBaseRtg = (era.ppgTeam / era.pace) * 100;
+  const ortg = eraBaseRtg + (wOff - 14.5) * 0.92 + chemMod;
+  const drtg = eraBaseRtg - (wDef - 8.5) * 0.85 - (era.zoneLegal && wTRB > 9.0 ? 1.2 : 0);
+  const volSD = 9.2 + (era.has3pt ? Math.min(3.6, w3PA * 0.35) : 0);
+  return { players, ortg, drtg, net: ortg - drtg, pace: era.pace, spacing: era.has3pt ? (w3PA * w3Pct / 100) : 0, w3PA, wTRB, wAST, wTOV, wTS, chemMod, volSD };
+}
+
+function makeBenchUnit(era, teamLabel) {
+  const ppg = era.ppgTeam / 5;
+  return {
+    key: `${teamLabel}|BENCH`,
+    name: `${teamLabel} Bench`,
+    season: era.id,
+    tm: 'BNC',
+    isBench: true,
+    pos: 'SUB',
+    pts36: ppg * 0.72, trb36: 6.2, ast36: 3.1, stl36: 0.8, blk36: 0.45, tov36: 1.9,
+    pa3_36: era.has3pt ? 4.2 : 0, p3Eff: era.has3pt ? 0.34 : 0, twoEff: 0.47, ftEff: 0.75, ftr: 0.22, orbShare: 0.20,
+    offScore: 10.5, defScore: 6.8, perimGravPrior: era.has3pt ? -4 : -35, intGravPrior: -6
+  };
+}
+
+// Staggered rotation schedule for 12 four-minute stints (true = starter ON, false = BENCH covers)
+function buildStintActive(players, stintIdx, rotMode, isPlayoffs, minRule) {
+  if (rotMode === 'ironman') return players.map(() => true);
+  // Stint 0,1,2=Q1, 3,4,5=Q2, 6,7,8=Q3, 9,10,11=Q4
+  return players.map((p, i) => {
+    if (minRule === 'literal' && p.rawMP < 1.0) return stintIdx === 11; // 3.9 sec cameo in final stint
+    if (minRule === 'literal' && p.rawMP < 8.0) return stintIdx === 4 || stintIdx === 7;
+    if (stintIdx === 0 || stintIdx === 1 || stintIdx === 6 || stintIdx === 10 || stintIdx === 11) return true; // Starters open & close
+    if (isPlayoffs) {
+      // Tighter playoff rotation: ~36-42 MPG
+      return (stintIdx + i) % 4 !== 1;
+    }
+    // Regular season staggered: ~32-36 MPG
+    return (stintIdx + i) % 3 !== 1;
+  });
+}
+
+function emptyBoxRow(meta) {
+  return {
+    key: meta.key, name: meta.name, season: meta.season, tm: meta.tm, pos: meta.pos, teamSide: meta.teamSide, teamName: meta.teamName, isBench: !!meta.isBench,
+    g: 1, gs: meta.isBench ? 0 : 1, min: 0,
+    pts: 0, fgm: 0, fga: 0, pm3: 0, pa3: 0, ftm: 0, fta: 0,
+    orb: 0, drb: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0, pm: 0,
+    onMin: 0, onPoss: 0, onPtsFor: 0, onPtsAg: 0,
+    offMin: 0, offPoss: 0, offPtsFor: 0, offPtsAg: 0,
+    clutchPts: 0,
+    // priors
+    _perimPrior: meta.perimGravPrior, _intPrior: meta.intGravPrior
+  };
+}
+
+function computeAdvancedRow(r, teamTot, gameTotDenom, teamPoss, era) {
+  const min = Math.max(0.01, r.min);
+  const fga = r.fga, fgm = r.fgm, pa3 = r.pa3, pm3 = r.pm3, fta = r.fta, ftm = r.ftm;
+  const twoA = Math.max(0, fga - pa3), twoM = Math.max(0, fgm - pm3);
+  const fgPct = fga > 0 ? (fgm / fga) * 100 : null;
+  const p3Pct = pa3 > 0 ? (pm3 / pa3) * 100 : null;
+  const p2Pct = twoA > 0 ? (twoM / twoA) * 100 : null;
+  const ftPct = fta > 0 ? (ftm / fta) * 100 : null;
+  const efg = fga > 0 ? ((fgm + 0.5 * pm3) / fga) * 100 : null;
+  const tsa = fga + 0.44 * fta;
+  const ts = tsa > 0 ? (r.pts / (2 * tsa)) * 100 : null;
+  const p3Ar = fga > 0 ? (pa3 / fga) * 100 : 0;
+  const ftr = fga > 0 ? (fta / fga) * 100 : 0;
+  const teamMin5 = Math.max(1, teamTot.min / 5);
+  const usgDen = Math.max(1, teamTot.fga + 0.44 * teamTot.fta + teamTot.tov);
+  const usg = 100 * ((fga + 0.44 * fta + r.tov) * teamMin5) / (min * usgDen);
+  const tovDen = fga + 0.44 * fta + r.tov;
+  const tovPct = tovDen > 0 ? 100 * r.tov / tovDen : 0;
+  const astPct = clamp(100 * r.ast / Math.max(0.5, ((min / teamMin5) * teamTot.fgm) - fgm), 0, 75);
+  const orbPct = clamp(100 * (r.orb * teamMin5) / (min * Math.max(1, teamTot.orb + teamTot.oppDrb)), 0, 45);
+  const drbPct = clamp(100 * (r.drb * teamMin5) / (min * Math.max(1, teamTot.drb + teamTot.oppOrb)), 0, 50);
+  const trbPct = clamp(100 * (r.trb * teamMin5) / (min * Math.max(1, teamTot.trb + teamTot.oppTrb)), 0, 45);
+  const stlPct = clamp(100 * (r.stl * teamMin5) / (min * Math.max(1, teamPoss)), 0, 12);
+  const blkPct = clamp(100 * (r.blk * teamMin5) / (min * Math.max(1, teamTot.opp2PA)), 0, 18);
+  const astTo = r.ast / Math.max(0.1, r.tov);
+  const ppr = (((r.ast * 2 / 3) - r.tov) / min) * 36;
+  const gmsc = r.pts + 0.4 * fgm - 0.7 * fga - 0.4 * (fta - ftm) + 0.7 * r.orb + 0.3 * r.drb + r.stl + 0.7 * r.ast + 0.7 * r.blk - 0.4 * r.pf - r.tov;
+  const fic = r.pts + r.orb + 0.75 * r.drb + r.ast + r.stl + r.blk - 0.75 * fga - 0.375 * fta - r.tov - 0.5 * r.pf;
+  const pie = gameTotDenom > 0 ? 100 * (r.pts + fgm + ftm - fga - fta + r.drb + 0.5 * r.orb + r.ast + r.stl + 0.5 * r.blk - r.pf - r.tov) / gameTotDenom : 0;
+
+  const hasOn = r.onMin > 0.01 && r.onPoss > 0.5;
+  const hasOff = r.offMin > 0.01 && r.offPoss > 0.5;
+  const onOrtg = hasOn ? (r.onPtsFor / r.onPoss) * 100 : null;
+  const onDrtg = hasOn ? (r.onPtsAg / r.onPoss) * 100 : null;
+  const onNet = hasOn ? (onOrtg - onDrtg) : null;
+  const offOrtg = hasOff ? (r.offPtsFor / r.offPoss) * 100 : null;
+  const offDrtg = hasOff ? (r.offPtsAg / r.offPoss) * 100 : null;
+  const offNet = hasOff ? (offOrtg - offDrtg) : null;
+  const onOffNet = (hasOn && hasOff) ? (onNet - offNet) : null;
+  const onOffOrtg = (hasOn && hasOff) ? (onOrtg - offOrtg) : null;
+  const onOffDrtg = (hasOn && hasOff) ? (onDrtg - offDrtg) : null;
+
+  const baseRtg = (era.ppgTeam / era.pace) * 100;
+  const ortg = hasOn ? onOrtg : baseRtg + (gmsc - 10) * 0.5;
+  const drtg = hasOn ? onDrtg : baseRtg - (r.stl + r.blk) * 1.1;
+  const netRtg = ortg - drtg;
+  const per = clamp(15.0 + ((gmsc / min) * 36 - 13.0) * 0.95, -5, 42);
+
+  // Sim-BPM / Sim-VORP / Sim-WS (explicitly model-derived)
+  const simObpm = ((r.pts * 0.14 + r.ast * 0.38 - r.tov * 0.42 + ((ts ?? 50) - era.tsAvg * 100) * 0.22) * (36 / min)) - 2.2 + (onOffOrtg ? onOffOrtg * 0.12 : 0);
+  const simDbpm = ((r.stl * 0.95 + r.blk * 0.72 + r.drb * 0.14) * (36 / min)) - 1.8 - (onOffDrtg ? onOffDrtg * 0.12 : 0);
+  const simBpm = simObpm + simDbpm;
+  const simVorp = (simBpm + 2.0) * (min / 48) * (r.g / 82);
+  const simWs = Math.max(-0.5, ((simBpm + 4.5) * 0.015) * (min / 48) * r.g * 10 / 10);
+  const simWs48 = (simWs / Math.max(1, r.g * min)) * 48;
+
+  // Sim-LEBRON (blends box prior with luck-adjusted simulated on/off)
+  const luckOnOff = onOffNet !== null ? clamp(onOffNet * 0.28, -4.5, 4.5) : 0;
+  const simOLebron = clamp(simObpm * 0.72 + luckOnOff * 0.55, -6, 10);
+  const simDLebron = clamp(simDbpm * 0.75 + luckOnOff * 0.45, -5, 6);
+  const simLebron = simOLebron + simDLebron;
+  const simWar = ((simLebron + 2.0) / 8.5) * (min / 36) * (r.g / 82) * 8.2;
+
+  // Sim-Gravity (-100 to +100 normalized scale)
+  const perimGrav = era.has3pt ? clamp((r._perimPrior ?? 0) + (pa3 * 4.5) + ((p3Pct ?? 34) - 34) * 1.4, -100, 100) : clamp(-35 + r.pts * 0.4, -100, 20);
+  const intGrav = clamp((r._intPrior ?? 0) + twoM * 4.2 + r.orb * 4.0 + r.fta * 1.5, -100, 100);
+  const onBallGrav = clamp((usg - 18) * 2.4 + (perimGrav * 0.35) + (intGrav * 0.35), -100, 100);
+  const offBallGrav = clamp((perimGrav * 0.65) + (intGrav * 0.25) - (usg - 22) * 0.4, -100, 100);
+  const totalGrav = clamp((onBallGrav * 0.45) + (offBallGrav * 0.55), -100, 100);
+  const spacingBonus = era.has3pt ? Math.max(-5, (perimGrav / 20)) : 0;
+  const defAttn = clamp((totalGrav + 100) / 2, 0, 100);
+
+  return {
+    ...r,
+    twoM, twoA, fgPct, p3Pct, p2Pct, ftPct, efg, ts, p3Ar, ftr, usg, tovPct,
+    astPct, orbPct, drbPct, trbPct, stlPct, blkPct, astTo, ppr, gmsc, fic, pie,
+    per, ortg, drtg, netRtg,
+    simObpm, simDbpm, simBpm, simVorp, simWs, simWs48,
+    onOrtg, onDrtg, onNet, offOrtg, offDrtg, offNet, onOffNet, onOffOrtg, onOffDrtg,
+    simOLebron, simDLebron, simLebron, simWar,
+    perimGrav, intGrav, onBallGrav, offBallGrav, totalGrav, spacingBonus, defAttn
+  };
+}
+
+function simulateFullGame(evA, evB, era, cfg, saveTrace) {
+  const { nameA, nameB, isPlayoffs, hcaDelta, rotMode, minRule } = cfg;
+  const benchA = makeBenchUnit(era, nameA);
+  const benchB = makeBenchUnit(era, nameB);
+
+  const boxA = evA.players.map(p => emptyBoxRow({ ...p, key: `${p.raw.id}#A`, name: p.raw.name, season: p.raw.season, tm: p.raw.tm, pos: p.raw.pos, teamSide: 'A', teamName: nameA }));
+  const boxB = evB.players.map(p => emptyBoxRow({ ...p, key: `${p.raw.id}#B`, name: p.raw.name, season: p.raw.season, tm: p.raw.tm, pos: p.raw.pos, teamSide: 'B', teamName: nameB }));
+  const bRowA = emptyBoxRow({ ...benchA, teamSide: 'A', teamName: nameA });
+  const bRowB = emptyBoxRow({ ...benchB, teamSide: 'B', teamName: nameB });
+
+  const paceGame = era.pace * (isPlayoffs ? 0.965 : 1.0);
+  const possPerStint = Math.max(4, Math.round(paceGame / 12));
+  let sA = 0, sB = 0, totPoss = 0, ots = 0;
+  let bigLeadA = 0, bigLeadB = 0, leadChanges = 0, ties = 1, lastLeader = 0;
+  let runTeam = 0, runPts = 0, bigRunPts = 0, bigRunTeam = '';
+  let clutchA = 0, clutchB = 0;
+
+  const trace = saveTrace ? [{ min: 0, clock: 'Q1 12:00', q: 1, sA: 0, sB: 0, margin: 0, wp: 50, text: 'Tip-off' }] : null;
+
+  function runStint(stintIdx, qtr, mins, possCount, isClutch) {
+    const actA = buildStintActive(evA.players, stintIdx % 12, rotMode, isPlayoffs, minRule);
+    const actB = buildStintActive(evB.players, stintIdx % 12, rotMode, isPlayoffs, minRule);
+    if (stintIdx >= 12) { actA.fill(true); actB.fill(true); }
+
+    const onA = evA.players.filter((_, i) => actA[i]);
+    const onB = evB.players.filter((_, i) => actB[i]);
+    const offCountA = evA.players.length - onA.length;
+    const offCountB = evB.players.length - onB.length;
+
+    const stintOffA = (evA.ortg + evB.drtg) / 2 + hcaDelta / 2 + (offCountA * -0.9);
+    const stintOffB = (evB.ortg + evA.drtg) / 2 - hcaDelta / 2 + (offCountB * -0.9);
+    const sdStint = (evA.volSD + evB.volSD) / 2 * Math.sqrt(mins / 48) * 1.15;
+
+    let ptsA = Math.max(0, Math.round((stintOffA * possCount / 100) + randNorm() * sdStint));
+    let ptsB = Math.max(0, Math.round((stintOffB * possCount / 100) + randNorm() * sdStint));
+
+    // Helper: allocate exact coherent box score lines for a side in this stint
+    function allocateSide(players, rows, benchRow, actMask, teamPts, poss, oppStlRate, oppBlkRate) {
+      const weights = players.map((p, i) => actMask[i] ? Math.max(0.5, p.pts36) : 0);
+      const benchW = actMask.filter(x => !x).length * 9.5;
+      const totW = weights.reduce((a, b) => a + b, 0) + benchW;
+      const activeIdx = [];
+      for (let i = 0; i < players.length; i++) if (actMask[i]) activeIdx.push(i);
+
+      // Update minutes & on/off
+      for (let i = 0; i < players.length; i++) {
+        if (actMask[i]) rows[i].min += mins;
+      }
+      if (benchW > 0) benchRow.min += mins;
+
+      // Distribute points exactly summing to teamPts
+      let remPts = teamPts;
+      const allocPts = new Array(players.length).fill(0);
+      let bPts = 0;
+      if (teamPts > 0) {
+        for (let i = 0; i < players.length; i++) {
+          if (!actMask[i]) continue;
+          const share = weights[i] / Math.max(1, totW);
+          const p = Math.min(remPts, Math.round(teamPts * share + randNorm() * 0.65));
+          const clamped = Math.max(0, Math.min(remPts, p));
+          allocPts[i] = clamped;
+          remPts -= clamped;
+        }
+        if (benchW > 0) {
+          bPts = remPts; remPts = 0;
+        } else if (remPts > 0 && activeIdx.length) {
+          allocPts[activeIdx[0]] += remPts; remPts = 0;
+        }
+      }
+
+      let tFGA = 0, tFGM = 0, t3PA = 0, t3PM = 0, tFTM = 0, tFTA = 0, tTOV = 0, tORB = 0;
+      const applyRow = (meta, row, pts) => {
+        if (isClutch) row.clutchPts += pts;
+        const share = meta.isBench ? (benchW / Math.max(1, totW)) : (Math.max(0.5, meta.pts36) / Math.max(1, totW));
+        const pm3 = era.has3pt && pts >= 3 ? Math.min(Math.floor(pts / 3), Math.round((meta.pa3_36 * meta.p3Eff * (mins / 36)) + (Math.random() < 0.3 ? 1 : 0))) : 0;
+        const ftm = pts > pm3 * 3 ? Math.min(pts - pm3 * 3, Math.round(pts * meta.ftr * 0.55)) : 0;
+        const twoPts = pts - pm3 * 3 - ftm;
+        const twoM = Math.max(0, Math.round(twoPts / 2));
+        // Exact accounting: ensure pts = 2*twoM + 3*pm3 + ftm
+        const adjFtm = pts - (2 * twoM + 3 * pm3);
+        const fta = Math.max(adjFtm, Math.round(adjFtm / Math.max(0.45, meta.ftEff)));
+        const fgm = twoM + pm3;
+        const miss3 = era.has3pt ? Math.max(0, Math.round((meta.pa3_36 * (mins / 36)) - pm3)) : 0;
+        const miss2 = Math.max(0, Math.round((twoM / Math.max(0.32, meta.twoEff)) - twoM));
+        const fga = fgm + miss2 + miss3;
+        const pa3 = pm3 + miss3;
+        const tov = Math.max(0, Math.round((meta.tov36 * (mins / 36)) * (0.7 + Math.random() * 0.6)));
+        const orb = Math.max(0, Math.round(meta.trb36 * meta.orbShare * (mins / 36) * (0.7 + Math.random() * 0.6)));
+        const drb = Math.max(0, Math.round(meta.trb36 * (1 - meta.orbShare) * (mins / 36) * (0.7 + Math.random() * 0.6)));
+        const ast = Math.max(0, Math.round(meta.ast36 * (mins / 36) * (0.65 + Math.random() * 0.7)));
+        const stl = Math.max(0, Math.round(meta.stl36 * (mins / 36) * (0.5 + Math.random() * 0.9)));
+        const blk = Math.max(0, Math.round(meta.blk36 * (mins / 36) * (0.4 + Math.random() * 1.1)));
+        const pf = Math.max(0, Math.round((2.1 * (mins / 36)) * (0.5 + Math.random() * 1.0)));
+
+        row.pts += pts; row.fgm += fgm; row.fga += fga; row.pm3 += pm3; row.pa3 += pa3;
+        row.ftm += adjFtm; row.fta += fta; row.tov += tov;
+        row.orb += orb; row.drb += drb; row.trb += (orb + drb);
+        row.ast += ast; row.stl += stl; row.blk += blk; row.pf += pf;
+        tFGA += fga; tFGM += fgm; t3PA += pa3; t3PM += pm3; tFTM += adjFtm; tFTA += fta; tTOV += tov; tORB += orb;
+      };
+
+      for (let i = 0; i < players.length; i++) {
+        if (actMask[i]) applyRow(players[i], rows[i], allocPts[i]);
+      }
+      if (benchW > 0) applyRow(benchRow, benchRow, bPts);
+      return { tFGA, tFGM, t3PA, t3PM, tFTM, tFTA, tTOV, tORB };
+    }
+
+    allocateSide(evA.players, boxA, bRowA, actA, ptsA, possCount);
+    allocateSide(evB.players, boxB, bRowB, actB, ptsB, possCount);
+
+    // Update On/Off & +/- for all starters
+    const diff = ptsA - ptsB;
+    for (let i = 0; i < boxA.length; i++) {
+      if (actA[i]) { boxA[i].onMin += mins; boxA[i].onPoss += possCount; boxA[i].onPtsFor += ptsA; boxA[i].onPtsAg += ptsB; boxA[i].pm += diff; }
+      else { boxA[i].offMin += mins; boxA[i].offPoss += possCount; boxA[i].offPtsFor += ptsA; boxA[i].offPtsAg += ptsB; }
+    }
+    for (let i = 0; i < boxB.length; i++) {
+      if (actB[i]) { boxB[i].onMin += mins; boxB[i].onPoss += possCount; boxB[i].onPtsFor += ptsB; boxB[i].onPtsAg += ptsA; boxB[i].pm -= diff; }
+      else { boxB[i].offMin += mins; boxB[i].offPoss += possCount; boxB[i].offPtsFor += ptsB; boxB[i].offPtsAg += ptsA; }
+    }
+
+    sA += ptsA; sB += ptsB; totPoss += possCount;
+    if (isClutch) { clutchA += ptsA; clutchB += ptsB; }
+    const margin = sA - sB;
+    if (margin > bigLeadA) bigLeadA = margin;
+    if (-margin > bigLeadB) bigLeadB = -margin;
+    const curLeader = margin > 0 ? 1 : margin < 0 ? -1 : 0;
+    if (curLeader === 0) ties++;
+    else if (lastLeader !== 0 && curLeader !== lastLeader) leadChanges++;
+    if (curLeader !== 0) lastLeader = curLeader;
+
+    if (ptsA > ptsB) {
+      if (runTeam === 1) runPts += (ptsA - ptsB); else { runTeam = 1; runPts = ptsA - ptsB; }
+      if (runPts > bigRunPts) { bigRunPts = runPts; bigRunTeam = nameA; }
+    } else if (ptsB > ptsA) {
+      if (runTeam === -1) runPts += (ptsB - ptsA); else { runTeam = -1; runPts = ptsB - ptsA; }
+      if (runPts > bigRunPts) { bigRunPts = runPts; bigRunTeam = nameB; }
+    }
+
+    if (saveTrace) {
+      const elapsed = stintIdx < 12 ? (stintIdx + 1) * 4 : 48 + (stintIdx - 11) * 5;
+      const qLabel = qtr <= 4 ? `Q${qtr}` : `OT${qtr - 4}`;
+      const remM = stintIdx < 12 ? (12 - ((stintIdx % 3) + 1) * 4) : 0;
+      const timeRem = Math.max(1, (stintIdx < 12 ? 48 : 53) - elapsed);
+      const z = (margin + (evA.net - evB.net) * (timeRem / 48)) / (Math.sqrt(timeRem / 48) * 10.5 + 1.2);
+      const wp = clamp(100 / (1 + Math.exp(-z * 1.45)), 1, 99);
+      const topA = boxA.reduce((b, r) => r.pts > b.pts ? r : b, boxA[0]);
+      const topB = boxB.reduce((b, r) => r.pts > b.pts ? r : b, boxB[0]);
+      trace.push({
+        min: elapsed, q: qtr, clock: `${qLabel} ${String(remM).padStart(2,'0')}:00`,
+        sA, sB, margin, wp: +wp.toFixed(1),
+        text: `${nameA} ${ptsA} – ${ptsB} ${nameB} in stint (${topA.name.split(' ').pop()} ${topA.pts}p / ${topB.name.split(' ').pop()} ${topB.pts}p)`
+      });
+    }
+  }
+
+  for (let s = 0; s < 12; s++) {
+    runStint(s, Math.floor(s / 3) + 1, 4, possPerStint, s === 11);
+  }
+  while (sA === sB && ots < 4) {
+    ots++;
+    runStint(11 + ots, 4 + ots, 5, Math.max(5, Math.round(possPerStint * 1.25)), true);
+  }
+  if (sA === sB) { sA += 2; boxA[0].pts += 2; boxA[0].fgm += 1; boxA[0].fga += 1; boxA[0].clutchPts += 2; }
+
+  const sumTot = (arr, bench) => {
+    const all = bench.min > 0 ? [...arr, bench] : arr;
+    return all.reduce((t, r) => ({
+      min: t.min + r.min, fgm: t.fgm + r.fgm, fga: t.fga + r.fga,
+      orb: t.orb + r.orb, drb: t.drb + r.drb, trb: t.trb + r.trb,
+      ast: t.ast + r.ast, stl: t.stl + r.stl, blk: t.blk + r.blk, tov: t.tov + r.tov,
+      pf: t.pf + r.pf, pts: t.pts + r.pts, fta: t.fta + r.fta, ftm: t.ftm + r.ftm,
+      pa3: t.pa3 + r.pa3, opp2PA: 0, oppOrb: 0, oppDrb: 0, oppTrb: 0
+    }), { min:0,fgm:0,fga:0,orb:0,drb:0,trb:0,ast:0,stl:0,blk:0,tov:0,pf:0,pts:0,fta:0,ftm:0,pa3:0,opp2PA:0,oppOrb:0,oppDrb:0,oppTrb:0 });
+  };
+  const totA = sumTot(boxA, bRowA);
+  const totB = sumTot(boxB, bRowB);
+  totA.oppOrb = totB.orb; totA.oppDrb = totB.drb; totA.oppTrb = totB.trb; totA.opp2PA = Math.max(1, totB.fga - totB.pa3);
+  totB.oppOrb = totA.orb; totB.oppDrb = totA.drb; totB.oppTrb = totA.trb; totB.opp2PA = Math.max(1, totA.fga - totA.pa3);
+  const pieDen = Math.max(1,
+    (totA.pts + totA.fgm + totA.ftm - totA.fga - totA.fta + totA.drb + 0.5*totA.orb + totA.ast + totA.stl + 0.5*totA.blk - totA.pf - totA.tov) +
+    (totB.pts + totB.fgm + totB.ftm - totB.fga - totB.fta + totB.drb + 0.5*totB.orb + totB.ast + totB.stl + 0.5*totB.blk - totB.pf - totB.tov)
+  );
+
+  const advA = [...boxA, ...(bRowA.min > 0 ? [bRowA] : [])].map(r => computeAdvancedRow(r, totA, pieDen, totPoss, era));
+  const advB = [...boxB, ...(bRowB.min > 0 ? [bRowB] : [])].map(r => computeAdvancedRow(r, totB, pieDen, totPoss, era));
+  const winA = sA > sB;
+  const mvpPool = (winA ? advA : advB).filter(r => !r.isBench);
+  const mvp = mvpPool.reduce((b, r) => r.gmsc > b.gmsc ? r : b, mvpPool[0]);
+  const leadScorer = [...advA, ...advB].filter(r => !r.isBench).reduce((b, r) => r.pts > b.pts ? r : b);
+
+  return {
+    sA, sB, margin: sA - sB, winA, ots, totPoss,
+    bigLeadA, bigLeadB, leadChanges, ties,
+    bigRun: bigRunPts > 0 ? `${bigRunTeam} ${bigRunPts}-0` : '—',
+    clutchA, clutchB,
+    nameA, nameB, eraId: era.id,
+    mvp, leadScorer,
+    advA, advB, trace
+  };
+}
+
+/* ============================================================================
+   6. COLUMN DEFINITIONS FOR 6-TAB ADVANCED STATS SUITE
+   ============================================================================ */
+const STAT_COLS = {
+  basic: [
+    ['name','Player (YYYY-YYYY)','text','sticky-col','Player name and season'],
+    ['teamName','Team','text','','Team side'],
+    ['g','G','int','','Games'],
+    ['min','MIN','f1','','Minutes played'],
+    ['pts','PTS','f1','','Points'],
+    ['fgm','FGM','f1','','Field goals made'],
+    ['fga','FGA','f1','','Field goals attempted'],
+    ['fgPct','FG%','pct','','FGM / FGA'],
+    ['pm3','3PM','f1','','3-pointers made'],
+    ['pa3','3PA','f1','','3-pointers attempted'],
+    ['p3Pct','3P%','pct','','3PM / 3PA'],
+    ['twoM','2PM','f1','','2-pointers made'],
+    ['twoA','2PA','f1','','2-pointers attempted'],
+    ['p2Pct','2P%','pct','','2PM / 2PA'],
+    ['ftm','FTM','f1','','Free throws made'],
+    ['fta','FTA','f1','','Free throws attempted'],
+    ['ftPct','FT%','pct','','FTM / FTA'],
+    ['orb','ORB','f1','','Offensive rebounds'],
+    ['drb','DRB','f1','','Defensive rebounds'],
+    ['trb','TRB','f1','','Total rebounds'],
+    ['ast','AST','f1','','Assists'],
+    ['stl','STL','f1','','Steals'],
+    ['blk','BLK','f1','','Blocks'],
+    ['tov','TOV','f1','','Turnovers'],
+    ['pf','PF','f1','','Personal fouls'],
+    ['pm','+/-','s1','','Plus/Minus']
+  ],
+  shooting: [
+    ['name','Player (YYYY-YYYY)','text','sticky-col','Player name and season'],
+    ['teamName','Team','text','','Team side'],
+    ['efg','eFG%','pct','(FGM + 0.5*3PM) / FGA'],
+    ['ts','TS%','pct','PTS / (2*(FGA + 0.44*FTA))'],
+    ['p3Ar','3PAr','pct','3PA / FGA'],
+    ['ftr','FTr','pct','FTA / FGA'],
+    ['usg','USG%','pct','Usage %'],
+    ['astPct','AST%','pct','Assist %'],
+    ['tovPct','TOV%','pct','Turnover %'],
+    ['orbPct','ORB%','pct','Off Rebound %'],
+    ['drbPct','DRB%','pct','Def Rebound %'],
+    ['trbPct','TRB%','pct','Total Rebound %'],
+    ['stlPct','STL%','pct','Steal %'],
+    ['blkPct','BLK%','pct','Block %'],
+    ['astTo','AST/TO','f2','AST / max(0.1, TOV)'],
+    ['ppr','PPR','f1','Pure Point Rating']
+  ],
+  impact: [
+    ['name','Player (YYYY-YYYY)','text','sticky-col','Player name and season'],
+    ['teamName','Team','text','','Team side'],
+    ['gmsc','GmSc','f1','Hollinger Game Score'],
+    ['per','PER','f1','PER proxy (~15.0 avg)'],
+    ['ortg','ORtg','f1','On-court team ORtg'],
+    ['drtg','DRtg','f1','On-court team DRtg'],
+    ['netRtg','Net Rtg','s1','ORtg - DRtg'],
+    ['simObpm','Sim-OBPM','s1','Simulated Offensive BPM'],
+    ['simDbpm','Sim-DBPM','s1','Simulated Defensive BPM'],
+    ['simBpm','Sim-BPM','s1','Simulated Total BPM'],
+    ['simVorp','Sim-VORP','f2','(BPM+2)*(MIN/48)*(G/82)'],
+    ['simWs','Sim-WS','f2','Simulated Win Shares'],
+    ['simWs48','Sim-WS/48','f3','Win Shares per 48 min'],
+    ['pie','PIE','f1','Player Impact Estimate %'],
+    ['fic','FIC','f1','Floor Impact Counter']
+  ],
+  onoff: [
+    ['name','Player (YYYY-YYYY)','text','sticky-col','Player name and season'],
+    ['teamName','Team','text','','Team side'],
+    ['onMin','On MIN','f1','Minutes ON court'],
+    ['onOrtg','On ORtg','f1n','Team ORtg ON court'],
+    ['onDrtg','On DRtg','f1n','Team DRtg ON court'],
+    ['onNet','On Net','s1n','Team Net Rtg ON court'],
+    ['offMin','Off MIN','f1','Minutes OFF court'],
+    ['offOrtg','Off ORtg','f1n','Team ORtg OFF court'],
+    ['offDrtg','Off DRtg','f1n','Team DRtg OFF court'],
+    ['offNet','Off Net','s1n','Team Net Rtg OFF court'],
+    ['onOffNet','On-Off Net','s1n','On Net minus Off Net'],
+    ['onOffOrtg','On-Off ORtg','s1n','On ORtg minus Off ORtg'],
+    ['onOffDrtg','On-Off DRtg','s1n','On DRtg minus Off DRtg']
+  ],
+  gravity: [
+    ['name','Player (YYYY-YYYY)','text','sticky-col','Player name and season'],
+    ['teamName','Team','text','','Team side'],
+    ['simOLebron','Sim-O-LEBRON','s2','Model-derived Offensive LEBRON'],
+    ['simDLebron','Sim-D-LEBRON','s2','Model-derived Defensive LEBRON'],
+    ['simLebron','Sim-LEBRON','s2','Total Sim-LEBRON'],
+    ['simWar','Sim-WAR','f2','Simulated Wins Above Replacement'],
+    ['totalGrav','Sim-Total Grav','s1','Composite Gravity (-100 to +100)'],
+    ['onBallGrav','Sim-On-Ball Grav','s1','On-Ball defender pull (-100..+100)'],
+    ['offBallGrav','Sim-Off-Ball Grav','s1','Off-Ball defender pull (-100..+100)'],
+    ['perimGrav','Sim-Perim Grav','s1','Perimeter/3PT Gravity (-100..+100)'],
+    ['intGrav','Sim-Int Grav','s1','Interior/Rim Gravity (-100..+100)'],
+    ['spacingBonus','Spacing Bonus','s2','Team spacing boost'],
+    ['defAttn','Def Attention','f1','0–100 Defensive attention index']
+  ]
+};
+STAT_COLS.all = [
+  ...STAT_COLS.basic,
+  ...STAT_COLS.shooting.slice(2),
+  ...STAT_COLS.impact.slice(2),
+  ...STAT_COLS.onoff.slice(2),
+  ...STAT_COLS.gravity.slice(2)
+];
+
+function fmtCell(v, type) {
+  if (v === null || v === undefined || Number.isNaN(v)) return type.endsWith('n') ? 'N/A' : '—';
+  if (type === 'int') return Math.round(v).toLocaleString();
+  if (type === 'f1' || type === 'f1n') return Number(v).toFixed(1);
+  if (type === 'f2') return Number(v).toFixed(2);
+  if (type === 'f3') return Number(v).toFixed(3);
+  if (type === 'pct') return Number(v).toFixed(1) + '%';
+  if (type === 's1' || type === 's1n') return (v > 0 ? '+' : '') + Number(v).toFixed(1);
+  if (type === 's2') return (v > 0 ? '+' : '') + Number(v).toFixed(2);
+  return String(v);
+}
+
+/* ============================================================================
+   7. UI: ERA, SEARCH, PRESETS & TEAM BUILDERS
+   ============================================================================ */
+const eraSelect = document.getElementById('eraSelect');
+ERAS.forEach(e => {
+  const opt = document.createElement('option');
+  opt.value = e.id; opt.textContent = e.label;
+  eraSelect.appendChild(opt);
+});
+eraSelect.value = '2020-2027';
+function currentEra() { return ERAS.find(e => e.id === eraSelect.value) || ERAS[ERAS.length - 1]; }
+
+function renderEraInfo() {
+  const e = currentEra();
+  document.getElementById('eraInfoBox').innerHTML = `
+    <div style="margin-bottom:4px;"><strong>What makes ${e.id} different:</strong> ${e.summary}</div>
+    <div class="era-pills">${e.pills.map(p => `<span class="pill">${p}</span>`).join('')}</div>
+  `;
+  refreshTeamsUI();
+}
+eraSelect.addEventListener('change', renderEraInfo);
+document.getElementById('simEraNormalize').addEventListener('change', refreshTeamsUI);
+document.getElementById('chemToggle').addEventListener('change', refreshTeamsUI);
+document.getElementById('minRule').addEventListener('change', refreshTeamsUI);
+document.getElementById('simMode').addEventListener('change', () => {
+  document.getElementById('simCountLabel').textContent =
+    document.getElementById('simMode').value === 'league' ? 'Number of Matches (Unlimited)' : 'Number of Series to Sim (Unlimited)';
+});
+
+function renderRosterTable(side) {
+  const list = side === 'A' ? teamA : teamB;
+  const tbody = document.querySelector(`#table${side} tbody`);
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="9" class="muted" style="text-align:center;padding:12px;">Add player-seasons above (or click a Preset / Random 5).</td></tr>`;
+    document.getElementById(`metrics${side}`).innerHTML = '';
+    return;
+  }
+  tbody.innerHTML = list.map((p, idx) => `
+    <tr>
+      <td><strong>${escHtml(p.name)}</strong> <span style="color:var(--accent);font-weight:600;">${p.season}</span> <span class="muted" style="font-size:0.72rem;">(${p.tm})</span>
+        ${p.tag==='1G'?'<span class="one-game-tag">1-GAME</span>':p.tag==='P'?'<span class="partial-tag">PARTIAL</span>':''}</td>
+      <td>${p.pos}</td><td>${p.g ?? '—'}</td><td>${fmtNum(p.pts)}</td><td>${fmtNum(p.trb)}</td><td>${fmtNum(p.ast)}</td>
+      <td>${p.fgPct!==null?p.fgPct.toFixed(1)+'%':'—'}</td><td>${p.p3Pct!==null?p.p3Pct.toFixed(1)+'%':'—'}</td>
+      <td><button class="small danger" onclick="removePlayer('${side}',${idx})">×</button></td>
+    </tr>`).join('');
+  const ev = evaluateTeam(list, currentEra(), document.getElementById('simEraNormalize').value, document.getElementById('chemToggle').value === 'on', document.getElementById('minRule').value);
+  document.getElementById(`metrics${side}`).innerHTML = `
+    <div class="metric"><div class="k">ORtg</div><div class="v">${ev.ortg.toFixed(1)}</div></div>
+    <div class="metric"><div class="k">DRtg</div><div class="v">${ev.drtg.toFixed(1)}</div></div>
+    <div class="metric"><div class="k">Net Rtg</div><div class="v" style="color:${ev.net>=0?'var(--ok)':'var(--teamB)'}">${ev.net>=0?'+':''}${ev.net.toFixed(1)}</div></div>
+    <div class="metric"><div class="k">3P Grav</div><div class="v">${ev.spacing.toFixed(1)}</div></div>
+    <div class="metric"><div class="k">Chem/Fit</div><div class="v">${ev.chemMod>=0?'+':''}${ev.chemMod.toFixed(1)}</div></div>
+    <div class="metric"><div class="k">Variance SD</div><div class="v">±${ev.volSD.toFixed(1)}</div></div>`;
+}
+function renderEraCompare() {
+  const era = currentEra(), mode = document.getElementById('simEraNormalize').value, minRule = document.getElementById('minRule').value;
+  const build = (list, label, color) => {
+    if (!list.length) return `<div class="muted" style="font-size:0.8rem;">${escHtml(label)}: empty</div>`;
+    const rows = list.map(p => effectivePlayerStats(p, era, mode, minRule));
+    return `<div><div style="font-weight:700;color:${color};font-size:0.8rem;margin-bottom:4px;">${escHtml(label)} in ${era.id} (per-36)</div>
+      <div class="table-scroll"><table class="roster-table"><thead><tr><th>Player · Native</th><th>PTS</th><th>REB</th><th>AST</th><th>3PA</th><th>3P%</th><th>TS%</th></tr></thead><tbody>
+      ${rows.map(x => `<tr><td>${escHtml(x.raw.name)} <span class="muted">(${x.raw.season})</span></td><td>${x.pts36}</td><td>${x.trb36}</td><td>${x.ast36}</td><td>${era.has3pt?x.pa3_36:'0'}</td><td>${era.has3pt?x.p3PctAdj+'%':'—'}</td><td>${x.tsAdj}%</td></tr>`).join('')}
+      </tbody></table></div></div>`;
+  };
+  document.getElementById('eraCompareTables').innerHTML = build(teamA, document.getElementById('nameA').value || 'Team A', 'var(--teamA)') + build(teamB, document.getElementById('nameB').value || 'Team B', 'var(--teamB)');
+}
+function refreshTeamsUI() { renderRosterTable('A'); renderRosterTable('B'); renderEraCompare(); }
+window.removePlayer = (side, idx) => { (side === 'A' ? teamA : teamB).splice(idx, 1); refreshTeamsUI(); };
+window.clearTeam = (side) => { if (side === 'A') teamA = []; else teamB = []; refreshTeamsUI(); };
+window.randomFill = (side) => {
+  const picks = []; for (let i = 0; i < 5; i++) picks.push(DB[Math.floor(Math.random() * DB.length)]);
+  if (side === 'A') teamA = picks; else teamB = picks; refreshTeamsUI();
+};
+
+function setupSearch(side) {
+  const inp = document.getElementById(`search${side}`), box = document.getElementById(`results${side}`);
+  let searchTimer = null;
+  inp.addEventListener('input', () => {
+    // Debounce full-database scans while the user is typing.
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+    const q = inp.value.trim().toLowerCase();
+    if (!q) { box.style.display = 'none'; return; }
+    const tokens = q.split(/\s+/);
+    const hits = [];
+    for (let i = 0; i < DB.length; i++) {
+      const p = DB[i];
+      const hay = `${p.name} ${p.season} ${p.tm} ${p.pos} ${p.tag==='1G'?'1-game 1 game':''}`.toLowerCase();
+      if (tokens.every(t => hay.includes(t))) { hits.push(p); if (hits.length >= 60) break; }
+    }
+    if (!hits.length) {
+      box.innerHTML = `<div class="search-item muted">No matches in DB (${DB.length.toLocaleString()} seasons). Import full CSV above!</div>`;
+    } else {
+      box.innerHTML = hits.map((p, idx) => `<div class="search-item" data-idx="${idx}"><span><strong>${escHtml(p.name)}</strong> <span style="color:var(--accent);">${p.season}</span> (${p.tm}) · ${p.pos} ${p.tag==='1G'?'<span class="one-game-tag">1G</span>':p.tag==='P'?'<span class="partial-tag">P</span>':''}</span><span class="meta">${fmtNum(p.pts)}/${fmtNum(p.trb)}/${fmtNum(p.ast)}</span></div>`).join('');
+      Array.from(box.querySelectorAll('.search-item')).forEach(el => {
+        el.addEventListener('click', () => {
+          (side === 'A' ? teamA : teamB).push(hits[parseInt(el.dataset.idx, 10)]);
+          inp.value = ''; box.style.display = 'none'; refreshTeamsUI();
+        });
+      });
+    }
+    box.style.display = 'block';
+    }, 100);
+  });
+  document.addEventListener('click', e => { if (!inp.contains(e.target) && !box.contains(e.target)) box.style.display = 'none'; });
+}
+setupSearch('A'); setupSearch('B');
+
+function findP(name, season, tm) { return DB.find(p => p.name === name && p.season === season && (!tm || p.tm === tm)) || DB[0]; }
+function loadPreset(key) {
+  if (key === 'curryVsBron') {
+    document.getElementById('nameA').value = 'Team Steph (2015-2016)';
+    document.getElementById('nameB').value = 'Team LeBron (2015-2016)';
+    teamA = [findP('Stephen Curry','2015-2016'), findP('Kobe Bryant','2005-2006'), findP('Kevin Durant','2016-2017'), findP('Dennis Rodman','1995-1996'), findP('Nikola Jokić','2022-2023')];
+    teamB = [findP('Stephen Curry','2021-2022'), findP('Michael Jordan','1990-1991'), findP('LeBron James','2015-2016'), findP('Tim Duncan','2002-2003'), findP("Shaquille O'Neal",'1999-2000')];
+  } else if (key === 'mjVsBron') {
+    document.getElementById('nameA').value = '1990s Legends';
+    document.getElementById('nameB').value = '2017-2018+ Stars';
+    teamA = [findP('Stephen Curry','2009-2010'), findP('Michael Jordan','1990-1991'), findP('Robert Horry','1995-1996'), findP('Dennis Rodman','1995-1996'), findP("Shaquille O'Neal",'1999-2000')];
+    teamB = [findP('Stephen Curry','2015-2016'), findP('Kevin Durant','2017-2018'), findP('LeBron James','2017-2018'), findP('Victor Wembanyama','2025-2026'), findP('Nikola Jokić','2024-2025')];
+  } else if (key === 'bigsVsSmall') {
+    document.getElementById('nameA').value = 'Twin/Triple Towers';
+    document.getElementById('nameB').value = 'Modern Shooters';
+    teamA = [findP('LeBron James','2019-2020'), findP('Kobe Bryant','2008-2009'), findP('Tim Duncan','2002-2003'), findP("Shaquille O'Neal",'1999-2000'), findP('Wilt Chamberlain','1961-1962')];
+    teamB = [findP('Stephen Curry','2015-2016'), findP('Stephen Curry','2020-2021'), findP('Kevin Durant','2013-2014'), findP('Nikola Jokić','2024-2025'), findP('Victor Wembanyama','2026-2027')];
+  } else if (key === 'legendsVsBusts') {
+    document.getElementById('nameA').value = '2026-2027 Stars';
+    document.getElementById('nameB').value = 'Busts & 1-Game Crew';
+    teamA = [findP('Stephen Curry','2026-2027'), findP('LeBron James','2026-2027','PHI'), findP('Kevin Durant','2026-2027','HOU'), findP('Nikola Jokić','2026-2027'), findP('Victor Wembanyama','2026-2027')];
+    teamB = [findP('JamesOn Curry','2009-2010'), findP('Darko Miličić','2012-2013','BOS'), findP('Anthony Bennett','2013-2014'), findP('Darko Miličić','2003-2004','DET'), findP('Darko Miličić','2004-2005','DET')];
+  } else if (key === 'stephAll') {
+    document.getElementById('nameA').value = '5× Steph Curry';
+    document.getElementById('nameB').value = '5× LeBron James';
+    teamA = [findP('Stephen Curry','2009-2010'), findP('Stephen Curry','2015-2016'), findP('Stephen Curry','2020-2021'), findP('Stephen Curry','2021-2022'), findP('Stephen Curry','2026-2027')];
+    teamB = [findP('LeBron James','2013-2014'), findP('LeBron James','2015-2016'), findP('LeBron James','2017-2018'), findP('LeBron James','2021-2022'), findP('LeBron James','2026-2027','PHI')];
+  }
+  refreshTeamsUI();
+}
+document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => loadPreset(b.dataset.preset)));
+
+// Manual Add
+document.getElementById('btnAddManual').addEventListener('click', async () => {
+  const mStatus = document.getElementById('manualStatus');
+  const name = document.getElementById('mName').value.trim();
+  const season = formatSeasonYYYY(document.getElementById('mSeason').value.trim());
+  if (!name || !season) { mStatus.style.color = '#fb7185'; mStatus.textContent = 'Enter Player Name and Season (e.g. 2001-2002).'; return; }
+  const g = pickNum(document.getElementById('mG').value) ?? 1;
+  const tm = (document.getElementById('mTeam').value.trim() || 'NBA').toUpperCase();
+  const row = {
+    id: `${name}|${season}|${tm}`, name, season, tm, pos: document.getElementById('mPos').value,
+    g, mp: pickNum(document.getElementById('mMP').value), pts: pickNum(document.getElementById('mPTS').value) ?? 0,
+    trb: pickNum(document.getElementById('mTRB').value), ast: pickNum(document.getElementById('mAST').value),
+    stl: pickNum(document.getElementById('mSTL').value), blk: pickNum(document.getElementById('mBLK').value),
+    tov: pickNum(document.getElementById('mTOV').value), fgPct: pickNum(document.getElementById('mFGp').value),
+    pm3: pickNum(document.getElementById('m3PM').value), pa3: pickNum(document.getElementById('m3PA').value),
+    p3Pct: pickNum(document.getElementById('m3Pp').value), ftPct: pickNum(document.getElementById('mFTp').value),
+    tag: g === 1 ? '1G' : ''
+  };
+  DB = [row, ...DB.filter(r => r.id !== row.id)];
+  updateDbBadge();
+  await saveDBToIDB(DB);
+  mStatus.style.color = 'var(--ok)';
+  mStatus.textContent = `Saved ${name} (${season}, ${tm}).`;
+});
+
+const dz = document.getElementById('dropZone'), csvInput = document.getElementById('csvInput');
+dz.addEventListener('click', () => csvInput.click());
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); if (e.dataTransfer.files[0]) handleFileImport(e.dataTransfer.files[0]); });
+csvInput.addEventListener('change', e => { if (e.target.files[0]) handleFileImport(e.target.files[0]); });
+
+document.getElementById('btnExportDb').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(DB)], { type: 'application/json' }));
+  a.download = 'nba_all_era_db.json'; a.click();
+});
+document.getElementById('btnResetDb').addEventListener('click', async () => {
+  DB = SEED_ROWS.map(rowToObj); updateDbBadge(); await saveDBToIDB(DB);
+  document.getElementById('importStatus').textContent = 'Reset to built-in verified seed database.';
+});
+
+/* ============================================================================
+   8. UNLIMITED CHUNKED MONTE CARLO RUNNER (O(1) RAM ACCUMULATORS)
+   ============================================================================ */
+document.getElementById('btnCancel').addEventListener('click', () => { cancelFlag = true; });
+
+function avgObj(sumObj, divisor) {
+  const d = Math.max(1, divisor);
+  const out = { ...sumObj };
+  const skip = new Set(['key','name','season','tm','pos','teamSide','teamName','isBench','bestSnap']);
+  for (const k of Object.keys(out)) {
+    if (!skip.has(k) && typeof out[k] === 'number') out[k] = out[k] / d;
+  }
+  return out;
+}
+
+document.getElementById('btnRun').addEventListener('click', async () => {
+  const errEl = document.getElementById('simError');
+  errEl.textContent = '';
+  if (!teamA.length || !teamB.length) { errEl.textContent = 'Add at least 1 player to both Team A and Team B.'; return; }
+
+  const era = currentEra();
+  const mode = document.getElementById('simMode').value;
+  const isPlayoffs = mode !== 'league';
+  const winsNeeded = mode === 'bo7' ? 4 : mode === 'bo5' ? 3 : mode === 'bo3' ? 2 : 1;
+  const totalRuns = Math.max(1, Math.floor(Number(document.getElementById('simCount').value) || 1));
+  const hcaSide = document.getElementById('hcaSelect').value;
+  const chemOn = document.getElementById('chemToggle').value === 'on';
+  const adjustMode = document.getElementById('simEraNormalize').value;
+  const minRule = document.getElementById('minRule').value;
+  const rotMode = document.getElementById('rotMode').value;
+  const nameA = document.getElementById('nameA').value || 'Team A';
+  const nameB = document.getElementById('nameB').value || 'Team B';
+  const bestCrit = document.getElementById('bestCritSelect').value;
+
+  const evA = evaluateTeam(teamA, era, adjustMode, chemOn, minRule);
+  const evB = evaluateTeam(teamB, era, adjustMode, chemOn, minRule);
+  const pat = mode === 'bo7' ? [1,1,-1,-1,1,-1,1] : mode === 'bo5' ? [1,1,-1,-1,1] : [1,-1,1];
+
+  cancelFlag = false;
+  document.getElementById('btnRun').disabled = true;
+  document.getElementById('btnCancel').disabled = false;
+  document.getElementById('progWrap').style.display = 'block';
+  document.getElementById('resultsCard').style.display = 'block';
+  document.getElementById('playerStatsCard').style.display = 'block';
+
+  let winsA = 0, winsB = 0, totalGames = 0, sumA = 0, sumB = 0, otGames = 0, closeGames = 0, blowouts = 0;
+  const hist = new Array(21).fill(0);
+  const seriesLenCounts = {};
+  const stateCounts = {}; // "wA-wB" -> count
+  const stateTrans = {};  // "wA-wB->nA-nB" -> count
+  const comeback = { '0-1A':0,'0-1Aw':0,'0-2A':0,'0-2Aw':0,'1-2A':0,'1-2Aw':0,'1-3A':0,'1-3Aw':0,
+                     '0-1B':0,'0-1Bw':0,'0-2B':0,'0-2Bw':0,'1-2B':0,'1-2Bw':0,'1-3B':0,'1-3Bw':0 };
+  const samples = [];
+  const agg = {};     // key -> sum of stats across ALL games
+  const lb = {};      // key -> { name, season, teamName, mvp:0, scorer:0, clutch:0, bestGmsc:-999, games:0, sumGmsc:0, sumPts:0, sumReb:0, sumAst:0 }
+  const bestMap = {}; // key -> { score, avgRow, snap }
+
+  function ensureAgg(r) {
+    if (!agg[r.key]) {
+      agg[r.key] = { ...r, g: 0 };
+      Object.keys(agg[r.key]).forEach(k => { if (typeof agg[r.key][k] === 'number') agg[r.key][k] = 0; });
+    }
+    if (!lb[r.key]) {
+      lb[r.key] = { key:r.key, name:r.name, season:r.season, teamName:r.teamName, isBench:r.isBench, mvp:0, scorer:0, clutch:0, bestGmsc:-999, games:0, sumGmsc:0, sumPts:0, sumReb:0, sumAst:0 };
+    }
+  }
+  function addRowToAgg(r) {
+    ensureAgg(r);
+    const a = agg[r.key];
+    for (const k of Object.keys(r)) {
+      if (typeof r[k] === 'number' && Number.isFinite(r[k])) a[k] = (a[k] || 0) + r[k];
+    }
+    const l = lb[r.key];
+    l.games++; l.sumGmsc += r.gmsc; l.sumPts += r.pts; l.sumReb += r.trb; l.sumAst += r.ast;
+    if (r.gmsc > l.bestGmsc) l.bestGmsc = r.gmsc;
+  }
+  function critScore(r, won) {
+    if (bestCrit === 'pts') return r.pts;
+    if (bestCrit === 'lebron') return r.simLebron;
+    if (bestCrit === 'ts') return r.fga >= 8 ? (r.ts ?? -1) : -99;
+    if (bestCrit === 'winGmsc') return won ? r.gmsc : -999;
+    return r.gmsc;
+  }
+
+  const batchSize = totalRuns > 20000 ? 600 : totalRuns > 2000 ? 200 : Math.min(totalRuns, 80);
+  let done = 0;
+  const t0 = performance.now();
+
+  while (done < totalRuns && !cancelFlag) {
+    const end = Math.min(done + batchSize, totalRuns);
+    for (; done < end; done++) {
+      const keepSample = (done < 25) || (totalRuns === 1);
+      if (!isPlayoffs) {
+        const hca = hcaSide === 'A' ? 2.8 : hcaSide === 'B' ? -2.8 : 0;
+        const g = simulateFullGame(evA, evB, era, { nameA, nameB, isPlayoffs: false, hcaDelta: hca, rotMode, minRule }, keepSample);
+        totalGames++; sumA += g.sA; sumB += g.sB;
+        if (g.ots) otGames++;
+        const absM = Math.abs(g.margin);
+        if (absM <= 5) closeGames++;
+        if (absM >= 20) blowouts++;
+        if (g.winA) winsA++; else winsB++;
+        hist[clamp(Math.floor((g.margin + 31.5) / 3), 0, 20)]++;
+
+        [...g.advA, ...g.advB].forEach(r => {
+          addRowToAgg(r);
+          if (!r.isBench) {
+            const sc = critScore(r, (r.teamSide === 'A') === g.winA);
+            if (!bestMap[r.key] || sc > bestMap[r.key].score) {
+              bestMap[r.key] = { score: sc, row: { ...r, g: 1 }, snapType: 'match', snap: g.trace ? g : { ...g, trace: null } };
+            }
+          }
+        });
+        lb[g.mvp.key].mvp++;
+        lb[g.leadScorer.key].scorer++;
+        const clutchPool = g.winA ? g.advA : g.advB;
+        const cTop = clutchPool.filter(r => !r.isBench).reduce((b, r) => r.clutchPts > b.clutchPts ? r : b, clutchPool[0]);
+        lb[cTop.key].clutch++;
+        if (keepSample) samples.push({ type: 'match', id: done + 1, label: `#${done+1} · ${g.winA?nameA:nameB} def. ${g.winA?nameB:nameA} ${g.sA}-${g.sB}${g.ots?` (${g.ots}OT)`:''} · MVP: ${g.mvp.name} (${g.mvp.teamName})`, data: g });
+      } else {
+        // Playoff Series
+        let wA = 0, wB = 0, gIdx = 0;
+        const games = [];
+        const sAgg = {};
+        let trail01A=false, trail02A=false, trail12A=false, trail13A=false;
+        let trail01B=false, trail02B=false, trail12B=false, trail13B=false;
+        stateCounts['0-0'] = (stateCounts['0-0'] || 0) + 1;
+
+        while (wA < winsNeeded && wB < winsNeeded) {
+          const prevKey = `${wA}-${wB}`;
+          const sign = hcaSide === 'A' ? pat[gIdx] : hcaSide === 'B' ? -pat[gIdx] : 0;
+          const venue = sign > 0 ? `@${nameA.split(' ')[0]}` : sign < 0 ? `@${nameB.split(' ')[0]}` : 'Neutral';
+          const g = simulateFullGame(evA, evB, era, { nameA, nameB, isPlayoffs: true, hcaDelta: sign * 2.8, rotMode, minRule }, keepSample);
+          totalGames++; sumA += g.sA; sumB += g.sB;
+          if (g.ots) otGames++;
+          const absM = Math.abs(g.margin);
+          if (absM <= 5) closeGames++;
+          if (absM >= 20) blowouts++;
+          hist[clamp(Math.floor((g.margin + 31.5) / 3), 0, 20)]++;
+
+          if (g.winA) wA++; else wB++;
+          const nextKey = `${wA}-${wB}`;
+          stateCounts[nextKey] = (stateCounts[nextKey] || 0) + 1;
+          stateTrans[`${prevKey}->${nextKey}`] = (stateTrans[`${prevKey}->${nextKey}`] || 0) + 1;
+
+          if (wA === 0 && wB === 1) trail01A = true;
+          if (wA === 0 && wB === 2) trail02A = true;
+          if (wA === 1 && wB === 2) trail12A = true;
+          if (wA === 1 && wB === 3) trail13A = true;
+          if (wB === 0 && wA === 1) trail01B = true;
+          if (wB === 0 && wA === 2) trail02B = true;
+          if (wB === 1 && wA === 2) trail12B = true;
+          if (wB === 1 && wA === 3) trail13B = true;
+
+          [...g.advA, ...g.advB].forEach(r => {
+            addRowToAgg(r);
+            if (!sAgg[r.key]) { sAgg[r.key] = { ...r, g: 0 }; Object.keys(sAgg[r.key]).forEach(k => { if (typeof sAgg[r.key][k] === 'number') sAgg[r.key][k] = 0; }); }
+            for (const k of Object.keys(r)) if (typeof r[k] === 'number' && Number.isFinite(r[k])) sAgg[r.key][k] += r[k];
+          });
+          games.push({ num: gIdx + 1, venue, scoreStr: `${wA}-${wB}`, ...g });
+          gIdx++;
+        }
+        const wonA = wA === winsNeeded;
+        if (wonA) winsA++; else winsB++;
+        const sKey = `${wonA?nameA:nameB} ${Math.max(wA,wB)}-${Math.min(wA,wB)}`;
+        seriesLenCounts[sKey] = (seriesLenCounts[sKey] || 0) + 1;
+
+        if (trail01A) { comeback['0-1A']++; if (wonA) comeback['0-1Aw']++; }
+        if (trail02A) { comeback['0-2A']++; if (wonA) comeback['0-2Aw']++; }
+        if (trail12A) { comeback['1-2A']++; if (wonA) comeback['1-2Aw']++; }
+        if (trail13A) { comeback['1-3A']++; if (wonA) comeback['1-3Aw']++; }
+        if (trail01B) { comeback['0-1B']++; if (!wonA) comeback['0-1Bw']++; }
+        if (trail02B) { comeback['0-2B']++; if (!wonA) comeback['0-2Bw']++; }
+        if (trail12B) { comeback['1-2B']++; if (!wonA) comeback['1-2Bw']++; }
+        if (trail13B) { comeback['1-3B']++; if (!wonA) comeback['1-3Bw']++; }
+
+        const sAvgRows = Object.values(sAgg).map(sr => avgObj(sr, gIdx));
+        const sMvpPool = sAvgRows.filter(r => !r.isBench && ((r.teamSide === 'A') === wonA));
+        const sMvp = sMvpPool.reduce((b, r) => r.gmsc > b.gmsc ? r : b, sMvpPool[0]);
+        const sTopScorer = sAvgRows.filter(r => !r.isBench).reduce((b, r) => r.pts > b.pts ? r : b);
+        lb[sMvp.key].mvp++;
+        lb[sTopScorer.key].scorer++;
+        const lastG = games[games.length - 1];
+        const cTop = (wonA ? lastG.advA : lastG.advB).filter(r => !r.isBench).reduce((b, r) => r.clutchPts > b.clutchPts ? r : b);
+        lb[cTop.key].clutch++;
+
+        const sSnap = { num: done + 1, nameA, nameB, wonA, wA, wB, sKey, mvp: sMvp, games, winsNeeded };
+        sAvgRows.forEach(r => {
+          if (r.isBench) return;
+          const sc = critScore(r, (r.teamSide === 'A') === wonA);
+          if (!bestMap[r.key] || sc > bestMap[r.key].score) {
+            bestMap[r.key] = { score: sc, row: { ...r, g: gIdx }, snapType: 'series', snap: sSnap };
+          }
+        });
+        if (keepSample) samples.push({ type: 'series', id: done + 1, label: `Series #${done+1} · ${sKey}  [${games.map(x=>`${x.sA}-${x.sB}`).join(', ')}] · FMVP: ${sMvp.name}`, data: sSnap });
+      }
+    }
+    const pct = (done / totalRuns) * 100;
+    document.getElementById('progBar').style.width = `${pct.toFixed(1)}%`;
+    document.getElementById('progText').textContent = `Simulated ${done.toLocaleString()} / ${totalRuns.toLocaleString()} (${pct.toFixed(1)}%) · ${(totalGames / Math.max(0.001, (performance.now()-t0)/1000)).toFixed(0)} games/sec`;
+    await new Promise(r => setTimeout(r, 0));
+  }
+
+  document.getElementById('btnRun').disabled = false;
+  document.getElementById('btnCancel').disabled = true;
+
+  lastRun = {
+    eraId: era.id, mode, isPlayoffs, winsNeeded, completed: done, totalGames,
+    nameA, nameB, winsA, winsB, sumA, sumB, otGames, closeGames, blowouts,
+    hist, seriesLenCounts, stateCounts, stateTrans, comeback,
+    samples, agg, lb, bestMap
+  };
+
+  renderDashboard();
+  renderAggPlayerTable();
+  if (isPlayoffs && done > 1) {
+    document.getElementById('stateGraphCard').style.display = 'block';
+    renderStateGraph();
+  } else {
+    document.getElementById('stateGraphCard').style.display = 'none';
+  }
+  if (samples.length) {
+    if (samples[0].type === 'series') openSeriesMap(samples[0].data);
+    else { document.getElementById('seriesMapCard').style.display = 'none'; openMatchMap(samples[0].data); }
+  }
+});
+
+/* ============================================================================
+   9. RESULTS DASHBOARD, LEADERBOARD & STATE-TRANSITION GRAPH
+   ============================================================================ */
+function renderDashboard() {
+  const r = lastRun;
+  const pctA = ((r.winsA / r.completed) * 100).toFixed(2);
+  const pctB = ((r.winsB / r.completed) * 100).toFixed(2);
+  const avgA = (r.sumA / r.totalGames).toFixed(1);
+  const avgB = (r.sumB / r.totalGames).toFixed(1);
+  document.getElementById('resNameA').textContent = r.nameA;
+  document.getElementById('resNameB').textContent = r.nameB;
+  document.getElementById('resPctA').textContent = `${pctA}%`;
+  document.getElementById('resPctB').textContent = `${pctB}%`;
+  document.getElementById('resSubA').textContent = `${r.winsA.toLocaleString()} ${r.isPlayoffs?'series':'wins'}`;
+  document.getElementById('resSubB').textContent = `${r.winsB.toLocaleString()} ${r.isPlayoffs?'series':'wins'}`;
+  document.getElementById('resScore').textContent = `${avgA} – ${avgB}`;
+  document.getElementById('resMeta').textContent = `${r.completed.toLocaleString()} ${r.isPlayoffs?'series':'games'} · ${r.totalGames.toLocaleString()} total games · Era: ${r.eraId}`;
+  document.getElementById('barA').style.width = `${pctA}%`;
+  document.getElementById('barB').style.width = `${pctB}%`;
+
+  const avgMargin = Math.abs((r.sumA - r.sumB) / r.totalGames).toFixed(1);
+  document.getElementById('resChips').innerHTML = `
+    <span class="chip">Avg Margin: <strong>${avgMargin}</strong> pts</span>
+    <span class="chip">Close Games (≤5 pts): <strong>${r.closeGames.toLocaleString()}</strong> (${((r.closeGames/r.totalGames)*100).toFixed(1)}%)</span>
+    <span class="chip">Blowouts (20+ pts): <strong>${r.blowouts.toLocaleString()}</strong> (${((r.blowouts/r.totalGames)*100).toFixed(1)}%)</span>
+    <span class="chip">OT Games: <strong>${r.otGames.toLocaleString()}</strong></span>
+  `;
+
+  const maxH = Math.max(1, ...r.hist);
+  document.getElementById('histChart').innerHTML = r.hist.map((v, i) =>
+    `<div class="hist-col ${i>=10?'a':''}" style="height:${Math.max(2,(v/maxH)*98)}%" title="${v.toLocaleString()} games"></div>`
+  ).join('');
+
+  const so = document.getElementById('seriesOddsWrap');
+  if (r.isPlayoffs) {
+    const entries = Object.entries(r.seriesLenCounts).sort((a,b) => b[1] - a[1]);
+    so.innerHTML = `<div style="font-size:0.78rem;color:var(--muted);font-weight:700;margin-bottom:4px;">Series Length Odds</div>
+      <div class="table-scroll"><table class="roster-table"><tbody>${entries.map(([k,v]) => `<tr><td>${escHtml(k)}</td><td>${v.toLocaleString()}</td><td>${((v/r.completed)*100).toFixed(2)}%</td></tr>`).join('')}</tbody></table></div>`;
+  } else so.innerHTML = '';
+
+  document.getElementById('logBox').innerHTML = r.samples.map((s, i) => `<div class="log-row" data-sidx="${i}"><span>${escHtml(s.label)}</span><span style="color:var(--accent)">Inspect →</span></div>`).join('');
+  document.querySelectorAll('#logBox .log-row').forEach(el => {
+    el.addEventListener('click', () => {
+      const s = r.samples[parseInt(el.dataset.sidx, 10)];
+      if (s.type === 'series') openSeriesMap(s.data);
+      else openMatchMap(s.data);
+      document.getElementById(s.type === 'series' ? 'seriesMapCard' : 'matchMapCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  renderLeaderboard();
+}
+
+function renderLeaderboard() {
+  if (!lastRun) return;
+  const r = lastRun;
+  const rows = Object.values(r.lb).filter(x => !x.isBench);
+  let valKey = curLbTab === 'mvp' ? 'mvp' : curLbTab === 'scorer' ? 'scorer' : curLbTab === 'clutch' ? 'clutch' : 'bestGmsc';
+  rows.sort((a, b) => b[valKey] - a[valKey]);
+  const colLabel = curLbTab === 'mvp' ? (r.isPlayoffs?'Series MVPs':'Game MVPs') : curLbTab === 'scorer' ? 'Lead Scorer' : curLbTab === 'clutch' ? 'Clutch Wins' : 'Best GmSc';
+  document.querySelector('#lbTable thead').innerHTML = `<tr><th>#</th><th>Player (YYYY-YYYY)</th><th>Team</th><th class="num">${colLabel}</th><th class="num">% Runs</th><th class="num">Avg GmSc</th><th class="num">PTS/REB/AST</th></tr>`;
+  document.querySelector('#lbTable tbody').innerHTML = rows.slice(0, 12).map((x, idx) => {
+    const g = Math.max(1, x.games);
+    const pct = curLbTab === 'bestGmsc' ? '—' : `${((x[valKey] / r.completed) * 100).toFixed(1)}%`;
+    return `<tr>
+      <td>${idx + 1}</td>
+      <td><strong>${escHtml(x.name)}</strong> <span class="muted">${x.season}</span></td>
+      <td class="${x.teamName===r.nameA?'pos-a':'pos-b'}">${escHtml(x.teamName)}</td>
+      <td class="num"><strong>${curLbTab==='bestGmsc'?x.bestGmsc.toFixed(1):x[valKey].toLocaleString()}</strong></td>
+      <td class="num">${pct}</td>
+      <td class="num">${(x.sumGmsc/g).toFixed(1)}</td>
+      <td class="num">${(x.sumPts/g).toFixed(1)} / ${(x.sumReb/g).toFixed(1)} / ${(x.sumAst/g).toFixed(1)}</td>
+    </tr>`;
+  }).join('');
+}
+document.querySelectorAll('#lbTabs .tab-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#lbTabs .tab-btn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); curLbTab = b.dataset.lb; renderLeaderboard();
+}));
+
+function renderStateGraph() {
+  const r = lastRun, W = r.winsNeeded;
+  const svg = document.getElementById('stateGraphSvg'), tip = document.getElementById('stateGraphTip');
+  const cols = W * 2;
+  const coords = {};
+  const padX = 56, padY = 42, usableW = 920 - padX * 2, usableH = 340 - padY * 2;
+
+  for (let wA = 0; wA <= W; wA++) {
+    for (let wB = 0; wB <= W; wB++) {
+      if (wA === W && wB === W) continue;
+      if (wA > W || wB > W) continue;
+      const key = `${wA}-${wB}`;
+      if (!r.stateCounts[key]) continue;
+      const step = wA + wB;
+      const x = padX + (step / Math.max(1, cols - 1)) * usableW;
+      const diff = wA - wB;
+      const y = 170 - (diff / Math.max(1, W)) * (usableH / 2);
+      coords[key] = { x, y, wA, wB, count: r.stateCounts[key] };
+    }
+  }
+
+  let edgesHtml = '';
+  Object.entries(r.stateTrans).forEach(([tk, cnt]) => {
+    const [from, to] = tk.split('->');
+    const a = coords[from], b = coords[to];
+    if (!a || !b) return;
+    const sw = clamp((cnt / r.completed) * 8, 0.8, 7.5);
+    const col = (b.wA > a.wA) ? 'rgba(56,189,248,0.48)' : 'rgba(251,113,133,0.48)';
+    const mx = (a.x + b.x) / 2;
+    edgesHtml += `<path d="M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}" fill="none" stroke="${col}" stroke-width="${sw.toFixed(2)}" />`;
+  });
+
+  let nodesHtml = '';
+  Object.entries(coords).forEach(([key, n]) => {
+    const fill = n.wA > n.wB ? '#122c44' : n.wB > n.wA ? '#3d1925' : '#1b2232';
+    const stroke = n.wA > n.wB ? '#38bdf8' : n.wB > n.wA ? '#fb7185' : '#93a1be';
+    const pct = ((n.count / r.completed) * 100).toFixed(1);
+    nodesHtml += `<g class="sg-node" data-key="${key}" data-cnt="${n.count}" data-pct="${pct}" style="cursor:pointer;">
+      <rect x="${n.x-28}" y="${n.y-17}" width="56" height="34" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${(n.wA===W||n.wB===W)?2.4:1.3}" />
+      <text x="${n.x}" y="${n.y-2}" text-anchor="middle" fill="#e8edf7" font-size="11" font-weight="700">${key}</text>
+      <text x="${n.x}" y="${n.y+11}" text-anchor="middle" fill="#93a1be" font-size="9">${pct}%</text>
+    </g>`;
+  });
+  svg.innerHTML = edgesHtml + nodesHtml;
+  svg.querySelectorAll('.sg-node').forEach(g => {
+    g.addEventListener('mousemove', e => {
+      const rect = document.getElementById('stateGraphWrap').getBoundingClientRect();
+      tip.style.display = 'block';
+      tip.style.left = `${Math.min(rect.width - 170, e.clientX - rect.left + 12)}px`;
+      tip.style.top = `${Math.max(6, e.clientY - rect.top - 40)}px`;
+      tip.innerHTML = `<strong>State ${g.dataset.key}</strong><br/>${Number(g.dataset.cnt).toLocaleString()} series (${g.dataset.pct}%)`;
+    });
+    g.addEventListener('mouseleave', () => tip.style.display = 'none');
+  });
+
+  const cb = r.comeback;
+  const fmtCb = (w, tot) => tot > 0 ? `${((w/tot)*100).toFixed(1)}% (${w}/${tot})` : '—';
+  document.getElementById('comebackWrap').innerHTML = `
+    <div class="chip">Team A Comeback: Down 0-1: <strong>${fmtCb(cb['0-1Aw'],cb['0-1A'])}</strong> · Down 0-2: <strong>${fmtCb(cb['0-2Aw'],cb['0-2A'])}</strong> · Down 1-3: <strong>${fmtCb(cb['1-3Aw'],cb['1-3A'])}</strong></div>
+    <div class="chip">Team B Comeback: Down 0-1: <strong>${fmtCb(cb['0-1Bw'],cb['0-1B'])}</strong> · Down 0-2: <strong>${fmtCb(cb['0-2Bw'],cb['0-2B'])}</strong> · Down 1-3: <strong>${fmtCb(cb['1-3Bw'],cb['1-3B'])}</strong></div>
+  `;
+}
+
+/* ============================================================================
+   10. AGGREGATE PLAYER ANALYTICS TABLE & SINGLE-MATCH / SERIES MAPS
+   ============================================================================ */
+function renderStatTable(tableEl, rows, cat, sortCol, sortDir, onSort, extraCol) {
+  const cols = STAT_COLS[cat];
+  const sorted = [...rows].sort((a, b) => {
+    const va = a[sortCol], vb = b[sortCol];
+    if (va === null || va === undefined) return 1;
+    if (vb === null || vb === undefined) return -1;
+    if (typeof va === 'string') return va.localeCompare(vb) * sortDir;
+    return (va - vb) * sortDir;
+  });
+  tableEl.querySelector('thead').innerHTML = `<tr>${cols.map(c => `<th class="sortable ${c[2]==='text'?'':'num'} ${c[3]==='sticky-col'?'sticky-col':''}" data-col="${c[0]}" title="${escHtml(c[4]||c[3]||'')}">${c[1]}${sortCol===c[0]?(sortDir>0?' ▲':' ▼'):''}</th>`).join('')}${extraCol?'<th>Action</th>':''}</tr>`;
+  tableEl.querySelector('tbody').innerHTML = sorted.map(r => `<tr>${cols.map(c => {
+    const val = c[0] === 'name' ? `<strong>${escHtml(r.name)}</strong> <span class="muted" style="font-size:0.71rem;">${r.season}</span>` : fmtCell(r[c[0]], c[2]);
+    const cls = `${c[2]==='text'?'':'num'} ${c[3]==='sticky-col'?'sticky-col':''} ${c[0]==='teamName'?(r.teamSide==='A'?'pos-a':'pos-b'):''}`;
+    return `<td class="${cls}">${val}</td>`;
+  }).join('')}${extraCol ? extraCol(r) : ''}</tr>`).join('');
+  tableEl.querySelectorAll('th.sortable').forEach(th => th.addEventListener('click', () => onSort(th.dataset.col)));
+}
+
+function getAggRowsForView() {
+  if (!lastRun) return [];
+  if (curPView === 'best') {
+    return Object.values(lastRun.bestMap).map(b => b.row);
+  }
+  return Object.values(lastRun.agg).map(a => {
+    if (curPView === 'avgSeries') return avgObj(a, lastRun.completed);
+    if (curPView === 'per36') return avgObj(a, Math.max(0.01, a.min / 36));
+    if (curPView === 'per100') return avgObj(a, Math.max(0.01, a.onPoss / 100));
+    return avgObj(a, a.g);
+  });
+}
+
+function renderAggPlayerTable() {
+  if (!lastRun) return;
+  const rows = getAggRowsForView();
+  const extra = curPView === 'best' ? (r => `<td><button class="small" onclick="inspectBest('${escHtml(r.key).replace(/'/g,"\\'")}')">Inspect Map</button></td>`) : null;
+  renderStatTable(document.getElementById('aggPlayerTable'), rows, curPCat, pSortCol, pSortDir, col => {
+    if (pSortCol === col) pSortDir *= -1; else { pSortCol = col; pSortDir = col === 'name' ? 1 : -1; }
+    renderAggPlayerTable();
+  }, extra);
+}
+window.inspectBest = key => {
+  const b = lastRun && lastRun.bestMap[key];
+  if (!b) return;
+  if (b.snapType === 'series') { openSeriesMap(b.snap); document.getElementById('seriesMapCard').scrollIntoView({ behavior: 'smooth' }); }
+  else { openMatchMap(b.snap); document.getElementById('matchMapCard').scrollIntoView({ behavior: 'smooth' }); }
+};
+document.querySelectorAll('#pViewTabs .tab-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#pViewTabs .tab-btn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); curPView = b.dataset.pview; renderAggPlayerTable();
+}));
+document.querySelectorAll('#pCatTabs .tab-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#pCatTabs .tab-btn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); curPCat = b.dataset.pcat; renderAggPlayerTable();
+}));
+
+function miniSparkSVG(trace) {
+  if (!trace || trace.length < 2) return '';
+  const maxM = Math.max(10, ...trace.map(t => Math.abs(t.margin)));
+  const pts = trace.map((t, i) => `${(i/(trace.length-1))*140},${18 - (t.margin/maxM)*15}`).join(' ');
+  return `<svg width="100%" viewBox="0 0 140 36" style="display:block;margin:4px 0;"><line x1="0" y1="18" x2="140" y2="18" stroke="#273147" stroke-dasharray="2,2"/><polyline fill="none" stroke="${trace[trace.length-1].margin>=0?'#38bdf8':'#fb7185'}" stroke-width="1.8" points="${pts}"/></svg>`;
+}
+
+function openSeriesMap(s) {
+  currentSeries = s;
+  document.getElementById('seriesMapCard').style.display = 'block';
+  document.getElementById('seriesMapTitle').textContent = `8. Series Map — ${s.sKey} (Series #${s.num})`;
+  document.getElementById('seriesMvpBadge').innerHTML = `Series MVP: <strong>${escHtml(s.mvp.name)}</strong> (${escHtml(s.mvp.teamName)}) · ${s.mvp.pts.toFixed(1)}/${s.mvp.trb.toFixed(1)}/${s.mvp.ast.toFixed(1)} · GmSc ${s.mvp.gmsc.toFixed(1)}`;
+  document.getElementById('seriesTrack').innerHTML = s.games.map((g, idx) => `
+    <div class="game-card ${g.winA?'win-a':'win-b'}" data-gidx="${idx}">
+      <div style="display:flex;justify-content:space-between;font-size:0.72rem;"><strong style="color:var(--accent)">Game ${g.num}</strong><span class="muted">${escHtml(g.venue)} · Series ${g.scoreStr}</span></div>
+      <div style="font-size:1.05rem;font-weight:800;margin:4px 0;font-variant-numeric:tabular-nums;"><span class="${g.winA?'pos-a':''}">${g.sA}</span> – <span class="${!g.winA?'pos-b':''}">${g.sB}</span>${g.ots?` <span class="muted" style="font-size:0.7rem;">(${g.ots}OT)</span>`:''}</div>
+      ${miniSparkSVG(g.trace)}
+      <div style="font-size:0.7rem;" class="muted">Top: ${escHtml(g.mvp.name)} (${g.mvp.gmsc.toFixed(1)} GmSc)</div>
+    </div>`).join('');
+  document.querySelectorAll('#seriesTrack .game-card').forEach(c => c.addEventListener('click', () => {
+    openMatchMap(s.games[parseInt(c.dataset.gidx, 10)]);
+    document.getElementById('matchMapCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+  if (s.games.length) openMatchMap(s.games[s.games.length - 1]);
+}
+
+function openMatchMap(g) {
+  currentMatch = g;
+  document.getElementById('matchMapCard').style.display = 'block';
+  document.getElementById('matchMapTitle').textContent = `9. Match Map — ${g.nameA} ${g.sA} – ${g.sB} ${g.nameB}${g.ots?` (${g.ots}OT)`:''}`;
+  document.getElementById('matchCallouts').innerHTML = `
+    <span class="chip">Game MVP: <strong style="color:var(--warn)">${escHtml(g.mvp.name)}</strong> (${escHtml(g.mvp.teamName)}, GmSc ${g.mvp.gmsc.toFixed(1)})</span>
+    <span class="chip">Big Lead A: <strong class="pos-a">+${g.bigLeadA}</strong></span>
+    <span class="chip">Big Lead B: <strong class="pos-b">+${g.bigLeadB}</strong></span>
+    <span class="chip">Lead Changes: <strong>${g.leadChanges}</strong></span>
+    <span class="chip">Times Tied: <strong>${g.ties}</strong></span>
+    <span class="chip">Biggest Run: <strong>${escHtml(g.bigRun)}</strong></span>
+    <span class="chip">Clutch (Last 4:00+OT): <strong>${g.clutchA}–${g.clutchB}</strong></span>
+    <span class="chip">Possessions: <strong>${g.totPoss}</strong></span>
+  `;
+  drawMatchSVG(g);
+  renderMatchBoxScores();
+  renderMatchPBP();
+}
+
+function drawMatchSVG(g) {
+  const svg = document.getElementById('matchSvg'), tip = document.getElementById('matchTip');
+  const trace = g.trace;
+  if (!trace || trace.length < 2) {
+    svg.innerHTML = `<text x="480" y="140" text-anchor="middle" fill="#93a1be" font-size="13">Stint trace skipped for this high-run snapshot (O(1) RAM mode). Run 1 match or inspect a sampled match #1–#25 for the full chart.</text>`;
+    return;
+  }
+  const showWP = document.getElementById('toggleWinProb').checked;
+  const W = 960, H = 280, padL = 44, padR = 44, padT = 22, padB = 30;
+  const iw = W - padL - padR, ih = H - padT - padB, midY = padT + ih / 2;
+  const maxMin = trace[trace.length - 1].min;
+  const maxM = Math.max(10, ...trace.map(t => Math.abs(t.margin))) + 2;
+  const xOf = m => padL + (m / maxMin) * iw;
+  const yOf = mg => midY - (mg / maxM) * (ih / 2);
+  const yWP = wp => padT + (1 - wp / 100) * ih;
+
+  let qLines = '';
+  [12, 24, 36, 48].filter(m => m <= maxMin).forEach(m => {
+    const x = xOf(m);
+    qLines += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${H-padB}" stroke="#273147" stroke-dasharray="3,3"/><text x="${x}" y="${H-10}" text-anchor="middle" fill="#93a1be" font-size="10">Q${m/12}</text>`;
+  });
+  let poly = trace.map(t => `${xOf(t.min).toFixed(1)},${yOf(t.margin).toFixed(1)}`).join(' ');
+  let areaA = `${xOf(0)},${midY} ` + trace.map(t => `${xOf(t.min).toFixed(1)},${Math.min(midY, yOf(t.margin)).toFixed(1)}`).join(' ') + ` ${xOf(maxMin)},${midY}`;
+  let areaB = `${xOf(0)},${midY} ` + trace.map(t => `${xOf(t.min).toFixed(1)},${Math.max(midY, yOf(t.margin)).toFixed(1)}`).join(' ') + ` ${xOf(maxMin)},${midY}`;
+  let wpLine = showWP ? `<polyline fill="none" stroke="#f97316" stroke-width="2" stroke-dasharray="5,3" points="${trace.map(t=>`${xOf(t.min).toFixed(1)},${yWP(t.wp).toFixed(1)}`).join(' ')}"/>` : '';
+
+  svg.innerHTML = `
+    <line x1="${padL}" y1="${midY}" x2="${W-padR}" y2="${midY}" stroke="#475569" stroke-width="1"/>
+    ${qLines}
+    <polygon points="${areaA}" fill="rgba(56,189,248,0.22)"/>
+    <polygon points="${areaB}" fill="rgba(251,113,133,0.22)"/>
+    <polyline fill="none" stroke="#e8edf7" stroke-width="2.2" points="${poly}"/>
+    ${wpLine}
+    <text x="${padL-6}" y="${padT+8}" text-anchor="end" fill="#38bdf8" font-size="10">+${maxM}</text>
+    <text x="${padL-6}" y="${midY+3}" text-anchor="end" fill="#93a1be" font-size="10">0</text>
+    <text x="${padL-6}" y="${H-padB}" text-anchor="end" fill="#fb7185" font-size="10">-${maxM}</text>
+    ${showWP?`<text x="${W-padR+6}" y="${padT+8}" fill="#f97316" font-size="9">100%</text><text x="${W-padR+6}" y="${H-padB}" fill="#f97316" font-size="9">0%</text>`:''}
+    <line id="hoverCross" x1="0" y1="${padT}" x2="0" y2="${H-padB}" stroke="#f97316" stroke-width="1" style="display:none"/>
+  `;
+
+  svg.onmousemove = e => {
+    const rect = document.getElementById('matchSvgWrap').getBoundingClientRect();
+    const mx = ((e.clientX - rect.left) / rect.width) * W;
+    let best = trace[0], minD = 9999;
+    trace.forEach(t => { const d = Math.abs(xOf(t.min) - mx); if (d < minD) { minD = d; best = t; } });
+    const cross = svg.querySelector('#hoverCross');
+    if (cross) { cross.style.display = 'block'; cross.setAttribute('x1', xOf(best.min)); cross.setAttribute('x2', xOf(best.min)); }
+    tip.style.display = 'block';
+    tip.style.left = `${Math.min(rect.width - 230, Math.max(8, e.clientX - rect.left + 12))}px`;
+    tip.style.top = `${Math.max(8, e.clientY - rect.top - 58)}px`;
+    tip.innerHTML = `<strong>${best.clock}</strong> · Score: <b>${best.sA}–${best.sB}</b> (Margin ${best.margin>=0?'+'+best.margin:best.margin})<br/>Win Prob A: <span style="color:var(--accent)">${best.wp}%</span><br/><span class="muted">${escHtml(best.text)}</span>`;
+  };
+  svg.onmouseleave = () => { tip.style.display = 'none'; const c = svg.querySelector('#hoverCross'); if (c) c.style.display = 'none'; };
+}
+document.getElementById('toggleWinProb').addEventListener('change', () => { if (currentMatch) drawMatchSVG(currentMatch); });
+
+function renderMatchBoxScores() {
+  if (!currentMatch) return;
+  const onSort = col => { if (bSortCol === col) bSortDir *= -1; else { bSortCol = col; bSortDir = col === 'name' ? 1 : -1; } renderMatchBoxScores(); };
+  renderStatTable(document.getElementById('boxTableA'), currentMatch.advA, curBCat, bSortCol, bSortDir, onSort);
+  renderStatTable(document.getElementById('boxTableB'), currentMatch.advB, curBCat, bSortCol, bSortDir, onSort);
+}
+document.querySelectorAll('#boxCatTabs .tab-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#boxCatTabs .tab-btn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); curBCat = b.dataset.bcat; renderMatchBoxScores();
+}));
+
+function renderMatchPBP() {
+  const box = document.getElementById('matchPbpBox');
+  if (!currentMatch || !currentMatch.trace) { box.innerHTML = `<div class="muted">No stint trace stored for this snapshot.</div>`; return; }
+  const qf = document.getElementById('pbpQtrFilter').value;
+  const rows = currentMatch.trace.slice(1).filter(t => qf === 'ALL' ? true : (qf === '5' ? t.q >= 5 : String(t.q) === qf));
+  box.innerHTML = rows.map(t => `<div class="log-row"><span><strong>${t.clock}</strong> · ${escHtml(t.text)}</span><span>${t.sA}–${t.sB} (WP ${t.wp}%)</span></div>`).join('');
+}
+document.getElementById('pbpQtrFilter').addEventListener('change', renderMatchPBP);
+
+/* ============================================================================
+   11. CSV EXPORTS & BOOT
+   ============================================================================ */
+document.getElementById('btnExportResults').addEventListener('click', () => {
+  if (!lastRun) return;
+  const r = lastRun;
+  const csv = `Era,Mode,Simulations,TotalGames,TeamA,WinsA,PctA,AvgPtsA,TeamB,WinsB,PctB,AvgPtsB,OTGames\n${r.eraId},${r.mode},${r.completed},${r.totalGames},"${r.nameA}",${r.winsA},${((r.winsA/r.completed)*100).toFixed(2)},${(r.sumA/r.totalGames).toFixed(1)},"${r.nameB}",${r.winsB},${((r.winsB/r.completed)*100).toFixed(2)},${(r.sumB/r.totalGames).toFixed(1)},${r.otGames}`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = `nba_sim_${r.eraId}_${r.mode}.csv`; a.click();
+});
+document.getElementById('btnExportPlayers').addEventListener('click', () => {
+  if (!lastRun) return;
+  const cols = STAT_COLS.all;
+  const rows = getAggRowsForView();
+  const header = cols.map(c => `"${c[1]}"`).join(',');
+  const body = rows.map(r => cols.map(c => `"${String(c[0]==='name'?r.name+' '+r.season:fmtCell(r[c[0]],c[2])).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([header + '\n' + body], { type: 'text/csv' }));
+  a.download = `nba_players_${curPView}_${lastRun.eraId}.csv`; a.click();
+});
+
+(async function init() {
+  const statusEl = document.getElementById('importStatus');
+  const saved = await loadDBFromIDB();
+  if (saved && saved.length >= SEED_ROWS.length) {
+    // Keep this browser's existing database and any custom player-seasons.
+    DB = saved;
+    statusEl.textContent = 'Your saved player database was loaded from this browser.';
+  } else {
+    // GitHub Pages serves the bundled dataset beside index.html. This removes
+    // the need to choose/upload Player Per Game.csv on every visit.
+    try {
+      statusEl.style.color = 'var(--warn)';
+      statusEl.textContent = 'Loading the bundled player-season database…';
+      const response = await fetch('./data/player-seasons.json', { cache: 'force-cache' });
+      if (!response.ok) throw new Error(`Database request failed (${response.status})`);
+      const bundled = await response.json();
+      if (!Array.isArray(bundled) || bundled.length === 0) throw new Error('Bundled database is empty or invalid.');
+      DB = bundled;
+      statusEl.style.color = 'var(--ok)';
+      statusEl.textContent = `Loaded ${DB.length.toLocaleString()} bundled player-seasons automatically.`;
+      // Cache locally so subsequent visits can load immediately even offline.
+      const stored = await saveDBToIDB(DB);
+      if (stored) statusEl.textContent += ' Saved in this browser for future visits.';
+    } catch (err) {
+      statusEl.style.color = 'var(--warn)';
+      statusEl.textContent = `Bundled database could not be loaded (${err.message}). Built-in seed data is available; use a local web server or GitHub Pages for the full database.`;
+    }
+  }
+  updateDbBadge();
+  renderEraInfo();
+  loadPreset('curryVsBron');
+})();
+</script>
+</body>
+</html>
